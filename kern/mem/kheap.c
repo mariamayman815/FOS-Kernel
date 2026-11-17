@@ -320,11 +320,11 @@ unsigned int kheap_virtual_address(unsigned int physical_address)
 
 //	A call with virtual_address = null is equivalent to kmalloc().
 //	A call with new_size = zero is equivalent to kfree().
-void *krealloc(void *virtual_address, uint32 new_size)
-{
-	//TODO: [PROJECT'26.BONUS#1] KERNEL REALLOC - krealloc
-	//Your code is here
-	//Comment the following line
-	panic("krealloc() is not implemented yet...!!");
-}
+//void *krealloc(void *virtual_address, uint32 new_size)
+//{
+//	//TODO: [PROJECT'26.BONUS#1] KERNEL REALLOC - krealloc
+//	//Your code is here
+//	//Comment the following line
+////	panic("krealloc() is not implemented yet...!!");
+//}
 
