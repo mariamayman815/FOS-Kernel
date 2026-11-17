@@ -29,6 +29,7 @@ struct PagesList freePagesList;
 int NOfPages[NUM_OF_KHEAP_PAGES];
 struct PagesData PagesPool[NUM_OF_KHEAP_PAGES];
 struct PagesList availablePagesList;
+bool IsBSP[NUM_OF_KHEAP_PAGES];
 void kheap_init()
 {
 	//==================================================================================
@@ -44,6 +45,7 @@ void kheap_init()
 	//==================================================================================
 	init_kspinlock(&kheapLock, "kheap_lock");
 	memset(NOfPages,0,sizeof(NOfPages));
+	memset(IsBSP,0,sizeof(IsBSP));
 	LIST_INIT(&(freePagesList));
 	LIST_INIT(&availablePagesList);
 	for (int i = 0; i < NUM_OF_KHEAP_PAGES; i++)
@@ -72,7 +74,8 @@ void* create_buddy_space()
         return NULL;
     }
 
-    pt_set_page_permissions(ptr_page_directory,(uint32)va,PERM_AVAILABLE,0);
+    int PageNum=((uint32)va-kheapPageAllocStart)/PAGE_SIZE;
+    IsBSP[PageNum]=1;
     return va ;
 
 
@@ -87,7 +90,8 @@ void  delete_buddy_space(void *va)
     {
         return;
     }
-    pt_set_page_permissions(ptr_page_directory,(uint32)va,0,PERM_AVAILABLE);
+    int PageNum=((uint32)va-kheapPageAllocStart)/PAGE_SIZE;
+    IsBSP[PageNum]=0;
     kfree(va);
 
 
@@ -144,7 +148,7 @@ void* kmalloc(unsigned int size)
 			el_bedaia=i_gaded;
 		}
 
-		if(kheapPageAllocBreak+el_zyada*PAGE_SIZE>KERNEL_HEAP_MAX){
+		if(el_zyada*PAGE_SIZE>KERNEL_HEAP_MAX-kheapPageAllocBreak){
 			release_kspinlock(&kheapLock);
 			return NULL;
 		}
@@ -176,7 +180,7 @@ void* kmalloc(unsigned int size)
 	}
 
 	NOfPages[el_bedaia]=adad_elsafahat;
-	pt_set_page_permissions(ptr_page_directory,(uint32)enwan_wahmy,0,PERM_AVAILABLE);
+	IsBSP[el_bedaia]=0;
 	release_kspinlock(&kheapLock);
 	return (void*)enwan_wahmy;
 	//Comment the following line
@@ -198,12 +202,13 @@ void kfree(void* virtual_address)
 		release_kspinlock(&kheapLock);
 		panic("kfree: invalid virtual address");
 	}
-	if(pt_get_page_permissions(ptr_page_directory, va)&PERM_AVAILABLE){
+	int PageNumber=(va-kheapPageAllocStart)/PAGE_SIZE;
+	if(IsBSP[PageNumber]){
 		release_kspinlock(&kheapLock);
 		free_block(virtual_address);
 		return;
 	}
-	int PageNumber=(va-kheapPageAllocStart)/PAGE_SIZE;
+
 	if((PageNumber*PAGE_SIZE+kheapPageAllocStart)!=va){
 		release_kspinlock(&kheapLock);
 		panic("kfree: invalid virtual address");
@@ -320,11 +325,11 @@ unsigned int kheap_virtual_address(unsigned int physical_address)
 
 //	A call with virtual_address = null is equivalent to kmalloc().
 //	A call with new_size = zero is equivalent to kfree().
-//void *krealloc(void *virtual_address, uint32 new_size)
-//{
-//	//TODO: [PROJECT'26.BONUS#1] KERNEL REALLOC - krealloc
-//	//Your code is here
-//	//Comment the following line
-////	panic("krealloc() is not implemented yet...!!");
-//}
+void *krealloc(void *virtual_address, uint32 new_size)
+{
+	//TODO: [PROJECT'26.BONUS#1] KERNEL REALLOC - krealloc
+	//Your code is here
+	//Comment the following line
+	panic("krealloc() is not implemented yet...!!");
+}
 

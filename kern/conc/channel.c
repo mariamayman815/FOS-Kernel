@@ -40,9 +40,20 @@ void sleep(struct Channel *chan, struct kspinlock* lk)
 {
 	//TODO: [PROJECT'26.GM#4] BLOCKING - [13] Channel sleep
 	//Your code is here
+	struct  Env *elyhatnam = get_cpu_proc();
+	acquire_kspinlock(&ProcessQueues.qlock);
+	release_kspinlock(lk);
+	elyhatnam->env_status = ENV_BLOCKED;
+	elyhatnam->channel = chan;
+	enqueue(&(chan->queue),elyhatnam);
+	sched();
+	elyhatnam->channel = NULL;
+	acquire_kspinlock(lk);
+	release_kspinlock(&ProcessQueues.qlock);
 	//Comment the following line
-	panic("sleep() is not implemented yet...!!");
+	// panic("sleep() is not implemented yet...!!");
 }
+
 
 //==================================================
 // 3) WAKEUP ONE BLOCKED PROCESS ON A GIVEN CHANNEL:
@@ -55,8 +66,17 @@ void wakeup_one(struct Channel *chan)
 {
 	//TODO: [PROJECT'26.GM#4] BLOCKING - [14] Channel wakeup_one
 	//Your code is here
+
+	if(queue_size(&(chan->queue))>0){
+		acquire_kspinlock(&ProcessQueues.qlock);
+		struct Env *elly_aleh_eldor=dequeue(&(chan->queue));
+		elly_aleh_eldor->env_status=ENV_READY;
+		sched_insert_ready(elly_aleh_eldor);
+		release_kspinlock(&ProcessQueues.qlock);
+	}
+
 	//Comment the following line
-	panic("wakeup_one() is not implemented yet...!!");
+//	panic("wakeup_one() is not implemented yet...!!");
 }
 
 //====================================================
@@ -70,7 +90,15 @@ void wakeup_all(struct Channel *chan)
 {
 	//TODO: [PROJECT'26.GM#4] BLOCKING - [15] Channel wakeup_all
 	//Your code is here
-	//Comment the following line
-	panic("wakeup_all() is not implemented yet...!!");
-}
 
+	while(queue_size(&(chan->queue))>0){
+		acquire_kspinlock(&ProcessQueues.qlock);
+		struct Env *elly_aleh_eldor=dequeue(&(chan->queue));
+		elly_aleh_eldor->env_status=ENV_READY;
+		sched_insert_ready(elly_aleh_eldor);
+		release_kspinlock(&ProcessQueues.qlock);
+	}
+
+	//Comment the following line
+//	panic("wakeup_all() is not implemented yet...!!");
+}
