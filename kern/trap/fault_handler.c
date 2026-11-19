@@ -171,12 +171,25 @@ void fault_handler(struct Trapframe *tf)
 			//TODO: [PROJECT'26.GM#3] FAULT HANDLER I - [11] Check for invalid pointers
 			//(e.g. pointing to unmarked user heap page, kernel or wrong access rights),
 			//your code is here
-	          if(fault_va>=KERNEL_BASE)env_exit();
-									int p = pt_get_page_permissions(faulted_env->env_page_directory, fault_va);
-									if (fault_va >= USER_HEAP_START && fault_va<USER_HEAP_MAX && (p & PERM_UHPAGE) == 0)env_exit();
-									if((tf->tf_err&FEC_WR)&&(p&PERM_WRITEABLE)==0)env_exit();
+            if (fault_va >= KERNEL_BASE)
+                env_exit();
 
+            int p = pt_get_page_permissions(faulted_env->env_page_directory, fault_va);
+            
+            if (p == -1)
+                env_exit();
+            
+            if (fault_va >= USER_HEAP_START && fault_va < USER_HEAP_MAX &&
+                    (p & PERM_UHPAGE) == 0)
+                env_exit();
+            
+            if ((tf->tf_err & FEC_WR) && (p & PERM_WRITEABLE) == 0)
+                env_exit(); 
+			if ((p & PERM_PRESENT) && (p & PERM_USER) == 0)
+					env_exit();
 
+			if ((p & PERM_PRESENT) && (p & PERM_WRITEABLE) == 0)
+					env_exit();
 			/*============================================================================================*/
 		}
 
@@ -296,6 +309,14 @@ void page_fault_handler(struct Env * faulted_env, uint32 fault_va)
 						}
 						struct WorkingSetElement* newelement = env_page_ws_list_create_element(faulted_env, fault_va);
 						LIST_INSERT_TAIL(&(faulted_env->page_WS_active_list), newelement);
+						if (LIST_SIZE(&(faulted_env->page_WS_active_list)) == faulted_env->page_WS_max_size)
+						{
+							faulted_env->page_last_WS_element = LIST_FIRST(&(faulted_env->page_WS_active_list));
+						}
+						else
+						{
+							faulted_env->page_last_WS_element = NULL;
+						}
 											}
 
 								}
