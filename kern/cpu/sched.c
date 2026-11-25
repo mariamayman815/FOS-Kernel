@@ -66,7 +66,7 @@ fos_scheduler(void)
 	c->proc = 0;
 	c->scheduler_status = SCH_STARTED;
 	cpuclk_start();
-	
+
 	//This variable should be set to the next environment to be run (if any)
 	struct Env* next_env = NULL;
 
@@ -237,7 +237,46 @@ void sched_init_MLFQ(uint8 numOfLevels, uint8 *quantumOfEachLevel, uint32 starvT
 	{
 		//Your code is here
 		//Comment the following line
-		panic("sched_init_MLFQ() is not implemented yet...!!");
+//		panic("sched_init_MLFQ() is not implemented yet...!!");
+
+		if (numOfLevels == 0 || quantumOfEachLevel == NULL)
+		{
+			panic("invalid arguments");
+			return;
+		}
+
+		num_of_ready_queues = numOfLevels;
+
+		ProcessQueues.env_ready_queues = kmalloc(numOfLevels * sizeof(struct Env_Queue));
+
+		if (ProcessQueues.env_ready_queues == NULL)
+		{
+			panic("failed to allocate ready queues");
+			return;
+		}
+
+		quantums = kmalloc(num_of_ready_queues * sizeof(uint8));
+
+		if (quantums == NULL)
+		{
+			kfree(ProcessQueues.env_ready_queues);
+			ProcessQueues.env_ready_queues = NULL;
+
+			panic("failed to allocate quantums");
+			return;
+		}
+
+		for (int i = 0; i < numOfLevels; i++)
+		{
+			init_queue(&(ProcessQueues.env_ready_queues[i]));
+		}
+
+		for (int i = 0; i < numOfLevels; i++)
+		{
+		    quantums[i] = quantumOfEachLevel[i];
+		}
+
+		sched_set_starv_thresh(starvThresh);
 
 	}
 
@@ -248,7 +287,6 @@ void sched_init_MLFQ(uint8 numOfLevels, uint8 *quantumOfEachLevel, uint32 starvT
 	//=========================================
 	//=========================================
 }
-
 //===============================
 // [5] Initialize BSD Scheduler:
 //===============================
