@@ -222,6 +222,8 @@ struct FrameInfo {
 	// boot_allocate_space do not have valid reference count fields.
 	uint16 references;
 
+	uint32 VAddress; //virtual address mapped to this frame(need in PA to VA function)
+
 	struct Env *proc;
 	unsigned char isBuffered;
 };

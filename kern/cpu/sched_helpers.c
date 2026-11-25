@@ -141,6 +141,7 @@ void sched_insert_ready(struct Env* env)
 		//cprintf("\nInserting %d into ready queue 0\n", env->env_id);
 		env->env_status = ENV_READY ;
 		enqueue(&(ProcessQueues.env_ready_queues[env->priority]), env);
+		env->isExpandedBefore = env->priority;
 	}
 }
 
@@ -684,7 +685,9 @@ void sched_set_starv_thresh(uint32 starvThresh)
 	//TODO: [PROJECT'26.IM#3] CPU SCHEDULING - [1] sched_set_starv_thresh
 	//Your code is here
 	//Comment the following line
-	panic("sched_set_starv_thresh() is not implemented yet...!!");
+//	panic("sched_set_starv_thresh() is not implemented yet...!!");
+	strv_thrsh = starvThresh;
+
 }
 /************************************************************************************/
 

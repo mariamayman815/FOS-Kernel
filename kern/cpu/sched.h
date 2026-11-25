@@ -52,6 +52,10 @@ struct
 
 #define INIT_QUANTUM_IN_MS 10 //milliseconds
 
+
+uint32 strv_thrsh; //new global variable to store threshold
+
+
 int64 ticks;
 int64 timer_ticks() ;
 

@@ -12,6 +12,7 @@
 #include <kern/disk/pagefile_manager.h>
 #include <kern/mem/memory_manager.h>
 #include <kern/mem/kheap.h>
+#include <inc/queue.h>
 
 //2014 Test Free(): Set it to bypass the PAGE FAULT on an instruction with this length and continue executing the next one
 // 0 means don't bypass the PAGE FAULT
@@ -170,8 +171,25 @@ void fault_handler(struct Trapframe *tf)
 			//TODO: [PROJECT'26.GM#3] FAULT HANDLER I - [11] Check for invalid pointers
 			//(e.g. pointing to unmarked user heap page, kernel or wrong access rights),
 			//your code is here
+            if (fault_va >= KERNEL_BASE)
+                env_exit();
 
+            int p = pt_get_page_permissions(faulted_env->env_page_directory, fault_va);
+            
+            if (p == -1)
+                env_exit();
+            
+            if (fault_va >= USER_HEAP_START && fault_va < USER_HEAP_MAX &&
+                    (p & PERM_UHPAGE) == 0)
+                env_exit();
+            
+            if ((tf->tf_err & FEC_WR) && (p & PERM_WRITEABLE) == 0)
+                env_exit(); 
+			if ((p & PERM_PRESENT) && (p & PERM_USER) == 0)
+					env_exit();
 
+			if ((p & PERM_PRESENT) && (p & PERM_WRITEABLE) == 0)
+					env_exit();
 			/*============================================================================================*/
 		}
 
@@ -273,7 +291,35 @@ void page_fault_handler(struct Env * faulted_env, uint32 fault_va)
 			//TODO: [PROJECT'26.GM#3] FAULT HANDLER I - [12] Placement
 			//Your code is here
 			//Comment the following line
-			panic("page_fault_handler().FIFO PLACEMENT is not implemented yet...!!");
+			//panic("page_fault_handler().FIFO PLACEMENT is not implemented yet...!!");
+			struct FrameInfo *ptr_frame_info ;
+						int hagar = allocate_frame(&ptr_frame_info);
+						if(hagar==0){
+						uint32 physical_address = to_physical_address(ptr_frame_info);
+						int done = map_frame(faulted_env->env_page_directory, ptr_frame_info, fault_va, PERM_USER | PERM_WRITEABLE);
+						if(done==0){
+						int val= pf_read_env_page( faulted_env, (void*)fault_va);
+						if(val!=0){
+						if(!((fault_va >= USER_HEAP_START && fault_va < USER_HEAP_MAX)||(fault_va >= USTACKBOTTOM && fault_va < USTACKTOP)) ){
+							uint32 *ptr_page_directory=faulted_env->env_page_directory;
+						unmap_frame(ptr_page_directory, fault_va);
+						free_frame(ptr_frame_info);
+						env_exit();
+						}
+						}
+						struct WorkingSetElement* newelement = env_page_ws_list_create_element(faulted_env, fault_va);
+						LIST_INSERT_TAIL(&(faulted_env->page_WS_active_list), newelement);
+						if (LIST_SIZE(&(faulted_env->page_WS_active_list)) == faulted_env->page_WS_max_size)
+						{
+							faulted_env->page_last_WS_element = LIST_FIRST(&(faulted_env->page_WS_active_list));
+						}
+						else
+						{
+							faulted_env->page_last_WS_element = NULL;
+						}
+											}
+
+								}
 		}
 		else if(isPageReplacmentAlgorithmLRU(PG_REP_LRU_LISTS_APPROX))
 		{
@@ -291,6 +337,7 @@ void page_fault_handler(struct Env * faulted_env, uint32 fault_va)
 			//Your code is here
 			//Comment the following line
 			panic("page_fault_handler().FIFO REPLACEMENT is not implemented yet...!!");
+
 		}
 		else if (isPageReplacmentAlgorithmLRU(PG_REP_LRU_LISTS_APPROX))
 		{
@@ -307,6 +354,3 @@ void __page_fault_handler_with_buffering(struct Env * curenv, uint32 fault_va)
 {
 	panic("this function is not required...!!");
 }
-
-
-
