@@ -363,7 +363,36 @@ struct Env* fos_scheduler_MLFQ()
 	//TODO: [PROJECT'26.IM#3] CPU SCHEDULING - [3] fos_scheduler_MLFQ
 	//Your code is here
 	//Comment the following line
-	panic("fos_scheduler_MLFQ() is not implemented yet...!!");
+//	panic("fos_scheduler_MLFQ() is not implemented yet...!!");
+
+	struct Env *cur_env = get_cpu_proc();
+	struct Env *next_env = NULL;
+	if (cur_env != NULL)
+	{
+	    int level = cur_env->priority;
+
+	    if (level < 0 || level >= num_of_ready_queues)
+	        panic("invalid process priority");
+
+	    if (level < num_of_ready_queues - 1)
+	        cur_env->priority++;
+
+	    enqueue(&(ProcessQueues.env_ready_queues[cur_env->priority]), cur_env);
+	}
+	for (int i = 0; i < num_of_ready_queues; i++)
+	{
+	    next_env = dequeue(&(ProcessQueues.env_ready_queues[i]));
+
+	    if (next_env != NULL)
+	    {
+	        if (quantums[i] > 0)
+	            cpuclk_set_counter(quantums[i]);
+
+	        break;
+	    }
+	}
+	return next_env;
+
 }
 
 //=========================
@@ -402,6 +431,7 @@ void clock_interrupt_handler(struct Trapframe* tf)
 		//Your code is here
 		//Comment the following line
 		panic("clock_interrupt_handler() is not implemented yet...!!");
+
 	}
 
 	/********DON'T CHANGE THESE LINES***********/
