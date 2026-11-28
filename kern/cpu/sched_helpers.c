@@ -347,7 +347,7 @@ void sched_exit_env(uint32 envId)
 
 	if (found)
 	{
-		cprintf("[SCHED_EXIT_ENV] process is found\n");
+    	cprintf("[SCHED_EXIT_ENV] process is found\n");
 		sched_insert_exit(ptr_env);
 
 		//If it's the curenv, then reinvoke the scheduler as there's no meaning to return back
