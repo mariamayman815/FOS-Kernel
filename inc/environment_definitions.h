@@ -146,6 +146,8 @@ struct Env {
 	char prog_name[PROGNAMELEN];// Program name (to print it via USER.cprintf in multitasking)
 	LIST_ENTRY(Env) prev_next_info;	// Free list link pointers
 
+	uint64 queue_enter_time;
+	int mlfq_preempted;
 	//================
 	/*CPU THREAD...*/
 	//================

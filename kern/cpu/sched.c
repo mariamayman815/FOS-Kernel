@@ -363,7 +363,50 @@ struct Env* fos_scheduler_MLFQ()
 	//TODO: [PROJECT'26.IM#3] CPU SCHEDULING - [3] fos_scheduler_MLFQ
 	//Your code is here
 	//Comment the following line
-	panic("fos_scheduler_MLFQ() is not implemented yet...!!");
+//	panic("fos_scheduler_MLFQ() is not implemented yet...!!");
+
+	    struct Env *cur_env = get_cpu_proc();
+		struct Env *next_env = NULL;
+		int last_level = num_of_ready_queues - 1;
+
+		// [1] Re-queue the current process (if any) in its correct queue
+		if (cur_env != NULL)
+		{
+			int level = cur_env->priority;
+			if (level < 0 || level > last_level)
+				panic("fos_scheduler_MLFQ: invalid process priority");
+
+			// It was preempted by the clock => demote it one level (last level is the floor)
+			if (cur_env->mlfq_preempted)
+			{
+				if (level < last_level)
+					level++;
+				cur_env->priority = level;
+				cur_env->mlfq_preempted = 0;
+			}
+
+			cur_env->queue_enter_time = read_tsc();	// waiting time starts now
+			enqueue(&(ProcessQueues.env_ready_queues[level]), cur_env);
+		}
+
+		// [2] Pick from the highest-priority non-empty queue
+		for (int i = 0; i <= last_level; i++)
+		{
+			next_env = dequeue(&(ProcessQueues.env_ready_queues[i]));
+			if (next_env != NULL)
+			{
+				next_env->queue_enter_time = 0;		// not waiting anymore
+				next_env->mlfq_preempted = 0;
+
+				// [3] Set the CPU timer by the quantum of this level.
+				// Last level in FCFS mode (q = 0): no preemption, but we still need
+				// periodic ticks so the starvation check keeps running.
+				cpuclk_set_counter(quantums[i] > 0 ? quantums[i] : INIT_QUANTUM_IN_MS);
+				break;
+			}
+		}
+
+		return next_env;
 }
 
 //=========================
@@ -401,8 +444,70 @@ void clock_interrupt_handler(struct Trapframe* tf)
 		//TODO: [PROJECT'26.IM#3] CPU SCHEDULING - [4] clock_interrupt_handler
 		//Your code is here
 		//Comment the following line
-		panic("clock_interrupt_handler() is not implemented yet...!!");
-	}
+//		panic("clock_interrupt_handler() is not implemented yet...!!");
+		int is_fcfs = 0;
+		struct Env *cur = NULL;
+
+			acquire_kspinlock(&ProcessQueues.qlock);
+			{
+				// [1] Starvation prevention: promote any env that waited too long in its level
+				uint64 now = read_tsc();
+				for (int level = 1; level < num_of_ready_queues; level++)	// ascending: no double promotion in one tick
+				{
+					struct Env_Queue *from = &(ProcessQueues.env_ready_queues[level]);
+					struct Env_Queue *to   = &(ProcessQueues.env_ready_queues[level - 1]);
+					struct Env *e = LIST_FIRST(from);
+					while (e != NULL)
+					{
+						struct Env *next = LIST_NEXT(e);	// save before moving e
+
+						if (e->queue_enter_time == 0)
+						{
+							e->queue_enter_time = now;	// first tick seen in this queue
+						}
+						else if (now > e->queue_enter_time &&
+								(now - e->queue_enter_time) >= strv_thrsh)
+						{
+							LIST_REMOVE(from, e);
+							e->priority = level - 1;
+							e->queue_enter_time = now;
+							enqueue(to, e);
+						}
+						e = next;
+					}
+				}
+
+				// [2] Decide what to do with the running process
+				cur = get_cpu_proc();
+				if (cur != NULL)
+				{
+					if (quantums[cur->priority] == 0)
+					{
+						is_fcfs = 1;// FCFS level: never preempted by the clock
+					}
+					else
+					{
+						cur->mlfq_preempted = 1;// scheduler will demote it
+					    update_env_info(1);	// record the level it is about to be demoted to
+					}
+				}
+			}
+			release_kspinlock(&ProcessQueues.qlock);
+
+			// FCFS: update stats only, do NOT yield
+			if (is_fcfs)
+			{
+				ticks++;
+				update_env_info(0);
+				cur->nClocks++;
+				if(isPageReplacmentAlgorithmLRU(PG_REP_LRU_TIME_APPROX))
+				{
+					update_WS_time_stamps();
+				}
+				lapic_eoi();
+				return;
+			}
+		}
 
 	/********DON'T CHANGE THESE LINES***********/
 	ticks++ ;
