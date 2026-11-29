@@ -141,7 +141,33 @@ void freeHoleByYasmin(uint8 L, void *va){
 void *realloc_block(void* va, uint32 newSize)
 {
 	//TODO: [PROJECT'26.BONUS#1] KERNEL REALLOC - realloc_block
-	//Your code is here
-	//Comment the following line
-	panic("realloc_block() Not implemented yet");
+		//Your code is here
+		//Comment the following line
+	//	panic("realloc_block() Not implemented yet");
+
+	// like alloc_block
+	if (va == NULL)
+		return alloc_block(newSize);
+
+	// like free_block
+	if (newSize == 0)
+	{
+		free_block(va);
+		return NULL;
+	}
+
+	uint32 oldDataSize = get_block_size(va) - META_DATA_SIZE;  // usable bytes without header
+
+	// the current block is already enough: no need to move
+	if (newSize <= oldDataSize)
+		return va;
+
+	// need a bigger block: allocate, copy, free
+	void *ptr = alloc_block(newSize);
+	if (ptr == NULL)
+		return NULL;// old block stays valid
+
+	memcpy(ptr, va, oldDataSize); // newSize > oldDataSize here, so copy all old data
+	free_block(va);
+	return ptr;
 }
