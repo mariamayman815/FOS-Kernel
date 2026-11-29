@@ -140,6 +140,16 @@ void sched_insert_ready(struct Env* env)
 	{
 		//cprintf("\nInserting %d into ready queue 0\n", env->env_id);
 		env->env_status = ENV_READY ;
+
+		// handling missing case cpu scheduling
+
+		if(isSchedMethodMLFQ())
+		{
+			env->priority=0;         //returns at level 0 like new process
+			env->queue_enter_time=0; //#4 individual function will stamp it the first time it sees it
+			env->mlfq_preempted=0;   //no pending demotion
+		}
+
 		enqueue(&(ProcessQueues.env_ready_queues[env->priority]), env);
 		env->isExpandedBefore = env->priority;
 	}
