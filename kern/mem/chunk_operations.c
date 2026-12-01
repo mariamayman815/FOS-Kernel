@@ -166,9 +166,32 @@ void* sys_sbrk(int numOfPages)
 void allocate_user_mem(struct Env* e, uint32 virtual_address, uint32 size)
 {
 	//TODO: [PROJECT'26.IM#2] USER HEAP - [4] allocate_user_mem
-	//Your code is here
+
+	// mark the given pages using PERM_UHPAGE
+	// we can use create_page_table() if no-existing tables
+
+	uint32 num_of_pages = ROUNDUP(size, PAGE_SIZE) / PAGE_SIZE;
+	uint32 va = virtual_address;
+
+	for (uint32 i = 0; i < num_of_pages; i++)
+	{
+		// get_page_table for each page
+		uint32* page_table = NULL;
+		int result = get_page_table(e->env_page_directory, va, &page_table);
+		if (result == TABLE_NOT_EXIST)
+		{
+			page_table = create_page_table(e->env_page_directory, va);
+		}
+		pt_set_page_permissions(e->env_page_directory, va, PERM_UHPAGE, 0);
+		va += PAGE_SIZE;
+		// if now found create_page_table
+		// mark using PERM_UHEAP
+
+	}
+
+
 	//Comment the following line
-	panic("allocate_user_mem() is not implemented yet...!!");
+	//panic("allocate_user_mem() is not implemented yet...!!");
 }
 
 //=====================================
@@ -177,9 +200,23 @@ void allocate_user_mem(struct Env* e, uint32 virtual_address, uint32 size)
 void free_user_mem(struct Env* e, uint32 virtual_address, uint32 size)
 {
 	//TODO: [PROJECT'26.IM#2] USER HEAP - [6] free_user_mem
-	//Your code is here
+
+	uint32 num_of_pages = size / PAGE_SIZE;
+	uint32 va = virtual_address;
+
+	for (uint32 i = 0; i < num_of_pages; i++)
+	{
+		pt_set_page_permissions(e->env_page_directory, va, 0, PERM_UHPAGE);
+		pf_remove_env_page(e, va);
+		env_page_ws_invalidate(e, va);
+		va += PAGE_SIZE;
+	}
+	// unmark the pages
+	// Remove all pages from the Disk (refer to the appendix)
+	// Free Only Pages that are in Working Set from the memory (refer to the appendix)
+
 	//Comment the following line
-	panic("free_user_mem() is not implemented yet...!!");
+	//panic("free_user_mem() is not implemented yet...!!");
 }
 
 //=====================================
@@ -202,4 +239,3 @@ void move_user_mem(struct Env* e, uint32 src_virtual_address, uint32 dst_virtual
 //=================================================================================//
 //========================== END USER CHUNKS MANIPULATION =========================//
 //=================================================================================//
-

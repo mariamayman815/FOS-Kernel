@@ -111,7 +111,28 @@ struct Share* alloc_share(int32 ownerID, char* shareName, uint32 size, uint8 isW
 	//TODO: [PROJECT'26.IM#6] SHARED MEMORY - [1] alloc_share
 	//Your code is here
 	//Comment the following line
-	panic("alloc_share() is not implemented yet...!!");
+	//panic("alloc_share() is not implemented yet...!!");
+	if(size==0) return NULL;
+	struct Share* ShareKH =kmalloc(sizeof(struct Share));
+	if(ShareKH==NULL) return NULL;
+	uint32 sizeFrameInfo= (ROUNDUP(size, PAGE_SIZE) / PAGE_SIZE)*sizeof(struct FrameInfo*);
+	struct FrameInfo** framesStorageKH=kmalloc(sizeFrameInfo);
+	if(framesStorageKH==NULL) {
+		kfree(ShareKH);
+		return NULL;
+	}
+	memset(framesStorageKH, 0, sizeFrameInfo);
+	ShareKH->ownerID=ownerID;
+	//handel this case
+	strncpy(ShareKH->name, shareName, NAMELEN - 1);
+	ShareKH->name[NAMELEN - 1] = '\0';
+	ShareKH->size=size;
+	ShareKH->isWritable=isWritable;
+	ShareKH->references=1;
+	ShareKH->framesStorage=framesStorageKH;
+	ShareKH->ID = (int32)((uint32)ShareKH & (uint32)0x7FFFFFFF);
+	ShareKH->handle = NULL;
+	return ShareKH;
 }
 
 
@@ -123,11 +144,42 @@ int create_shared_object(int32 ownerID, char* shareName, uint32 size, uint8 isWr
 	//TODO: [PROJECT'26.IM#6] SHARED MEMORY - [4] create_shared_object
 	//Your code is here
 	//Comment the following line
-	panic("create_shared_object() is not implemented yet...!!");
-
+	//panic("create_shared_object() is not implemented yet...!!");
+	if(find_share(ownerID, shareName)!=E_SHARED_MEM_NOT_EXISTS)
+		return E_SHARED_MEM_EXISTS;
+	struct Share* shareObjectKH= alloc_share( ownerID,  shareName,  size,  isWritable);
+	if(shareObjectKH==NULL){
+		return E_NO_SHARE;
+	}
 	struct Env* myenv = get_cpu_proc(); //The calling environment
-}
+	struct ShareHandle* handleShare = allocate_share_handle(myenv);
+	if(handleShare==NULL){
+		kfree(shareObjectKH->framesStorage);
+		kfree(shareObjectKH);
+		return E_NO_SHARE_HANDLE;
+	}
+	handleShare->ID=shareObjectKH->ID;
+	// handel shareName
+	strncpy(handleShare->name, shareName, NAMELEN - 1);
+	handleShare->name[NAMELEN - 1] = '\0';
+	shareObjectKH->handle=handleShare;
 
+	int numOfPages=ROUNDUP(size, PAGE_SIZE) / PAGE_SIZE;
+	//handel RAAAAAAM
+	for(int i=0;i<numOfPages;i++){
+		struct FrameInfo* ptr_frame_info = NULL;
+		allocate_frame(&ptr_frame_info);
+		map_frame(myenv->env_page_directory, ptr_frame_info, (uint32)virtual_address + i * PAGE_SIZE, PERM_USER | PERM_WRITEABLE);
+		shareObjectKH->framesStorage[i] = ptr_frame_info;
+	}
+	acquire_kspinlock(&(myenv->shareHandles.handleslock));
+	LIST_INSERT_HEAD(&(myenv->shareHandles.share_handles_list), handleShare);
+	release_kspinlock(&(myenv->shareHandles.handleslock));
+	acquire_kspinlock(&(AllShares.shareslock));
+	LIST_INSERT_HEAD(&(AllShares.shares_list), shareObjectKH);
+	release_kspinlock(&(AllShares.shareslock));
+	return shareObjectKH->ID;
+}
 //==============================
 // [3] Get Info of Share Object:
 //==============================
@@ -136,7 +188,21 @@ int get_share_info(int32 ownerID, char* shareName, int *size)
 	//TODO: [PROJECT'26.IM#6] SHARED MEMORY - [2] get_share_info
 	//Your code is here
 	//Comment the following line
-	panic("get_share_info() is not implemented yet...!!");
+	//panic("get_share_info() is not implemented yet...!!");
+	struct Env* ownerEnv = NULL;
+	if (envid2env(ownerID, &ownerEnv, 0) != 0 || ownerEnv == NULL)
+	{
+	    *size = 0;
+	    return E_SHARED_MEM_NOT_EXISTS;
+	}
+	int id=find_share(ownerID,shareName);
+	if(id!=E_SHARED_MEM_NOT_EXISTS)
+	{
+		struct Share* shareObject= (struct Share*)(id| (uint32)0x80000000);
+		*size= shareObject->size;
+	}
+	else *size=0;
+	return id;
 }
 
 //======================
@@ -147,9 +213,42 @@ int get_shared_object(int shareID, void* virtual_address)
 	//TODO: [PROJECT'26.IM#6] SHARED MEMORY - [6] get_shared_object
 	//Your code is here
 	//Comment the following line
-	panic("get_shared_object() is not implemented yet...!!");
+	//panic("get_shared_object() is not implemented yet...!!");
 
 	struct Env* myenv = get_cpu_proc(); //The calling environment
+	// check if shareID valid
+	if(shareID<=0) return E_SHARED_MEM_NOT_EXISTS;
+	struct Share* shareObject = (struct Share*)((uint32)shareID | (uint32)0x80000000);
+	struct Share* cur = NULL;
+	bool found = 0;
+
+	acquire_kspinlock(&(AllShares.shareslock));
+	LIST_FOREACH(cur, &(AllShares.shares_list), Share)
+	{
+		if (cur == shareObject && cur->ID == shareID)
+		{
+			found = 1;
+			break;
+		}
+	}
+	if (!found)
+	{
+		release_kspinlock(&(AllShares.shareslock));
+		return E_SHARED_MEM_NOT_EXISTS;
+	}
+	shareObject->references++;
+	release_kspinlock(&(AllShares.shareslock));
+	int numOfPages=ROUNDUP(shareObject->size, PAGE_SIZE) / PAGE_SIZE;
+	int prem=PERM_USER;
+	for(int i=0;i<numOfPages;i++){
+		prem=PERM_USER;
+		if(shareObject->isWritable)
+			prem=prem|PERM_WRITEABLE;
+		map_frame(myenv->env_page_directory, shareObject->framesStorage[i], (uint32)virtual_address + i * PAGE_SIZE, prem);
+	}
+
+	return 0;
+
 }
 
 //==================================================================================//

@@ -18,6 +18,7 @@
 // [1] INITIALIZE KERNEL HEAP:
 //==============================================
 struct kspinlock kheapLock;
+struct kspinlock dynamicLock;
 struct PagesData
 {
 	int PageIndexStart;
@@ -44,6 +45,7 @@ void kheap_init()
 	//==================================================================================
 	//==================================================================================
 	init_kspinlock(&kheapLock, "kheap_lock");
+	init_kspinlock(&dynamicLock, "dynamic_lock");
 	memset(NOfPages,0,sizeof(NOfPages));
 	memset(IsBSP,0,sizeof(IsBSP));
 	LIST_INIT(&(freePagesList));
@@ -107,7 +109,10 @@ void* kmalloc(unsigned int size)
 	acquire_kspinlock(&kheapLock);
 	if(size<= DYN_ALLOC_MAX_BLOCK_SIZE){
 		release_kspinlock(&kheapLock);
-		return alloc_block(size);
+		acquire_kspinlock(&dynamicLock);
+		void*va= alloc_block(size);
+		release_kspinlock(&dynamicLock);
+		return va;
 	}
 
 	int adad_elsafahat=ROUNDUP(size,PAGE_SIZE)/PAGE_SIZE;
@@ -205,7 +210,9 @@ void kfree(void* virtual_address)
 	int PageNumber=(va-kheapPageAllocStart)/PAGE_SIZE;
 	if(IsBSP[PageNumber]){
 		release_kspinlock(&kheapLock);
+		acquire_kspinlock(&dynamicLock);
 		free_block(virtual_address);
+		release_kspinlock(&dynamicLock);
 		return;
 	}
 
@@ -393,4 +400,3 @@ void *krealloc(void *virtual_address, uint32 new_size)
 		return newVa;
 
 }
-

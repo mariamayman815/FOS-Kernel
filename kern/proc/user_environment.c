@@ -96,13 +96,16 @@ void set_environment_entry_point(struct Env* e, uint8* ptr_program_start);
 //
 void env_init(void)
 {
-	int iEnv = NENV-1;
-	for(; iEnv >= 0; iEnv--)
-	{
-		envs[iEnv].env_status = ENV_FREE;
-		envs[iEnv].env_id = 0;
-		LIST_INSERT_HEAD(&env_free_list, &envs[iEnv]);
-	}
+    int iEnv = NENV-1;
+    for(; iEnv >= 0; iEnv--)
+    {
+        envs[iEnv].env_status = ENV_FREE;
+        envs[iEnv].env_id = 0;
+        LIST_INSERT_HEAD(&env_free_list, &envs[iEnv]);
+    }
+    extern struct kspinlock mailbox_list_lk;
+        LIST_INIT(&mailbox_list);
+        init_kspinlock(&mailbox_list_lk, "mailbox_list_lk");
 }
 
 //=====================================
