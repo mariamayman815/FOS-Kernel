@@ -15,35 +15,61 @@ int ipc_create_data_message(uint8 *data, uint16 length, struct Message* msg)
 {
 	//TODO: [PROJECT'26.IM#4] IPC#1 - [1] ipc_create_data_message
 	//Your code is here
-	//Comment the following line
-	panic("ipc_create_data_message() is not implemented yet...!!");
+	if(length > MSG_MAX_SIZE){
+		msg->type = MSG_NULL;
+		msg=NULL;
+		return E_MB_INV_MSG;
+	}
+	for(int i =0; i< length; i++){
+		msg->data[i]= data[i];
+	}
+	msg->length = length;
+	msg->type =MSG_DATA;
 	//Note: msg is a return param (passed by reference)
-
 	return 0;
 }
+
 int ipc_send(uint32 destMailboxHandle, struct Message *msg)
 {
 	//TODO: [PROJECT'26.IM#4] IPC#1 - [4] ipc_send
-	//Your code is here
-	//Comment the following line
-	panic("ipc_send() is not implemented yet...!!");
-
+	if(msg->length > MSG_MAX_SIZE || msg->senderID != myEnv->env_id){
+			return  E_MB_OPER_FAILED;
+		}
+		if(sys_ipc_send( destMailboxHandle, msg) < 0){
+			panic("sys_ipc_send() Error");
+		}
+		 return 0;
 }
 int ipc_receive(uint32 srcMailboxHandle, struct Message *msg)
 {
 	//TODO: [PROJECT'26.IM#4] IPC#1 - [6] ipc_receive
 	//Your code is here
+if(msg->length > MSG_MAX_SIZE || (msg->receiverID != myEnv->env_id && msg->receiverID != UINT_MAX)){
+				return  E_MB_OPER_FAILED;
+			}
+			if(sys_ipc_receive( srcMailboxHandle, msg) < 0){
+				panic("sys_ipc_receive() Error");
+			}
 	//Comment the following line
-	panic("ipc_receive() is not implemented yet...!!");
-
+//	panic("ipc_receive() is not implemented yet...!!");
+ return 0;
 }
 int ipc_broadcast(uint32 destMailboxHandle, struct Message *msg)
 {
 	//TODO: [PROJECT'26.IM#5] IPC#2 - [6] ipc_broadcast
-	//Your code is here
-	//Comment the following line
-	panic("ipc_broadcast() is not implemented yet...!!");
+		//Your code is here
+	//Validate the message
 
+	if (msg == NULL || (msg->length > MSG_MAX_SIZE) || (msg->senderID != myEnv->env_id) || (msg->receiverID != UINT_MAX))
+	{
+		return E_MB_OPER_FAILED;
+	}
+	int marioma = sys_ipc_broadcast(destMailboxHandle, msg);
+	if (marioma < 0)
+	{
+		panic("El-resala metba3tetsh::ipc_broadcast");
+	}
+	return marioma;
 }
 
 /******************************************************************************/
@@ -92,6 +118,8 @@ int ipc_connect(uint32 ownerID, char *mailboxName, uint8 connectType)
 	//4. If it returns error, return E_MB_OPER_FAILED. Else, return the value (i.e. mailboxHandle)
 	if (ret < 0) return E_MB_OPER_FAILED;
 		return ret;
+
+
 }
 
 int ipc_disconnect(uint32 mailboxHandle)

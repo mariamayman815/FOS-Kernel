@@ -99,6 +99,7 @@ void *getHoleByYasmin(uint8 i){
 // [3] FREE BLOCK WITH COALESCING:
 //===================================================
 // if va is not Header
+
 void free_block(void *va)
 {
 	//TODO: [PROJECT'26.GM#1] DYNAMIC ALLOCATOR - [3] free_block
@@ -112,6 +113,7 @@ void free_block(void *va)
 	uint8 L= meta->level;
 	freeHoleByYasmin(L,(struct BlockMetaData *)va-1);
 }
+
 void freeHoleByYasmin(uint8 L, void *va){
 	if(L==BUDDY_UPPER_LEVEL+1){
 		delete_buddy_space(va);
