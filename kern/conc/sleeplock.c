@@ -53,7 +53,15 @@ void acquire_sleeplock(struct sleeplock *lk)
         sleep(&(lk->chan),&(lk->lk));
     }
     lk->locked=1;
-    lk->pid = get_cpu_proc()->env_id;
+    struct Env *cur_proc = get_cpu_proc();
+        if (cur_proc != NULL)
+        {
+            lk->pid = cur_proc->env_id;
+        }
+        else
+        {
+            lk->pid = 0;
+        }
     release_kspinlock(&(lk->lk));
     //Comment the following line
 //    panic("acquire_sleeplock() is not implemented yet...!!");

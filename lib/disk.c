@@ -10,6 +10,7 @@
 #include <kern/trap/trap.h>
 #include <kern/proc/user_environment.h>
 #include <kern/cpu/cpu.h>
+#include <kern/cpu/picirq.h>
 
 #define IDE_BSY		0x80
 #define IDE_DRDY	0x40
@@ -219,4 +220,3 @@ int ide_write(uint32 secno, const void *src, uint32 nsecs)
 
 	return 0;
 }
-
