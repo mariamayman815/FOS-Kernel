@@ -145,6 +145,7 @@ int create_shared_object(int32 ownerID, char* shareName, uint32 size, uint8 isWr
 	//Your code is here
 	//Comment the following line
 	//panic("create_shared_object() is not implemented yet...!!");
+	//cprintf("create_shared_object: name=%s size=%u va=%x\n", shareName, size, virtual_address);
 	if(find_share(ownerID, shareName)!=E_SHARED_MEM_NOT_EXISTS)
 		return E_SHARED_MEM_EXISTS;
 	struct Share* shareObjectKH= alloc_share( ownerID,  shareName,  size,  isWritable);
@@ -178,6 +179,7 @@ int create_shared_object(int32 ownerID, char* shareName, uint32 size, uint8 isWr
 	acquire_kspinlock(&(AllShares.shareslock));
 	LIST_INSERT_HEAD(&(AllShares.shares_list), shareObjectKH);
 	release_kspinlock(&(AllShares.shareslock));
+	//cprintf("DONE create_shared_object\n");
 	return shareObjectKH->ID;
 }
 //==============================

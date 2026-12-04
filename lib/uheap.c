@@ -319,6 +319,7 @@ void* smalloc(char *sharedVarName, uint32 size, uint8 isWritable)
 	//Your code is here
 	//Comment the following line
 	//panic("smalloc() is not implemented yet...!!");
+	//cprintf("smalloc: name=%s size=%u\n", sharedVarName, size);
 	if (size > USER_HEAP_MAX - uheapPageAllocStart || sharedVarName == NULL) return NULL;
 	int numOfPages=ROUNDUP(size, PAGE_SIZE) / PAGE_SIZE;
 	void * va=getpages(numOfPages);
@@ -345,6 +346,7 @@ void* sget(int32 ownerEnvID, char *sharedVarName)
 	//Your code is here
 	//Comment the following line
 	//panic("sget() is not implemented yet...!!");
+	//cprintf("start sget: ownerenvid=%u sharedname=%s\n",ownerEnvID ,sharedVarName);
 	int size=0;
 	if(sharedVarName == NULL)return NULL;
 	int shareID = sys_get_share_info(ownerEnvID, sharedVarName, &size);
@@ -358,6 +360,7 @@ void* sget(int32 ownerEnvID, char *sharedVarName)
 		returnpages(va,numOfPages);
 		return NULL;
 	}
+	//cprintf("end sget: ownerenvid=%u sharedname=%s\n",ownerEnvID ,sharedVarName);
 	return va;
 }
 

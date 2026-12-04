@@ -236,17 +236,14 @@ int sys_ipc_send(uint32 destMailboxHandle, struct Message *msg)
 	}
 	else{
 		int elra8m = ipc_get_mailbox(destMailboxHandle,&elsandokkk,MB_SENDER);
-		   if(elra8m < 0) return elra8m;
+		   if(elra8m < 0)
+		   { return elra8m;}
 		 }
-	acquire_kspinlock(&elsandokkk->lk);
-	while(elsandokkk->msgsCnt == elsandokkk->msgsMaxCnt){
-		sleep(&elsandokkk->blockedSenders,&elsandokkk->lk);
-	}
 	struct Message *elresala = kmalloc(sizeof(struct Message));
-	if(elresala == NULL){
-		release_kspinlock(&elsandokkk->lk);
-		return E_NO_MEM;
-	}
+		if(elresala == NULL){
+	//		release_kspinlock(&elsandokkk->lk);
+			return E_NO_MEM;
+		}
 	for(int i =0; i< msg->length; i++){
 		elresala->data[i] =msg->data[i];
 	}
@@ -254,6 +251,12 @@ int sys_ipc_send(uint32 destMailboxHandle, struct Message *msg)
 	elresala->senderID = msg->senderID;
 	elresala->length = msg->length;
 	elresala->type = msg->type;
+	acquire_kspinlock(&elsandokkk->lk);
+	while(elsandokkk->msgsCnt == elsandokkk->msgsMaxCnt){
+			sleep(&elsandokkk->blockedSenders,&elsandokkk->lk);
+
+		}
+
 	LIST_INSERT_TAIL(&elsandokkk->messages,elresala);
 	elsandokkk->msgsCnt++;
 	wakeup_one(&elsandokkk->blockedReceivers);
@@ -269,12 +272,12 @@ int sys_ipc_receive(uint32 srcMailboxHandle, struct Message *msg)
 	//TODO: [PROJECT'26.IM#4] IPC#1 - [7] sys_ipc_receive
 	//Your code is here
 	struct Mailbox *elsandokkk=NULL;
-		if(srcMailboxHandle == 0 ){
-			 struct Env *El3nwan = NULL;
-			 if(envid2env(msg->receiverID,&El3nwan, 0) < 0 || El3nwan->myMailBox == NULL) {
-				 return E_MB_NOT_EXIST;
-			 }
-			 elsandokkk = El3nwan->myMailBox;
+	if(srcMailboxHandle == 0 ){
+		 struct Env *El3nwan = get_cpu_proc();
+		 if(El3nwan == NULL || El3nwan->myMailBox == NULL) {
+			 return E_MB_NOT_EXIST;
+		 }
+		 elsandokkk = El3nwan->myMailBox;
 		}
 		else{
 			int elra8m = ipc_get_mailbox(srcMailboxHandle,&elsandokkk,MB_RECEIVER);
@@ -283,6 +286,10 @@ int sys_ipc_receive(uint32 srcMailboxHandle, struct Message *msg)
 		acquire_kspinlock(&elsandokkk->lk);
 			while(elsandokkk->msgsCnt == 0){
 				sleep(&elsandokkk->blockedReceivers,&elsandokkk->lk);
+//				if (elsandokkk->ownerID == 0) {
+//				        release_kspinlock(&elsandokkk->lk);
+//				        return E_MB_NOT_EXIST;
+//				    }
 			}
 			struct Message *elresala = LIST_FIRST(&elsandokkk->messages);
 			LIST_REMOVE(&elsandokkk->messages,elresala);
@@ -298,8 +305,8 @@ int sys_ipc_receive(uint32 srcMailboxHandle, struct Message *msg)
 			msg->senderID = elresala->senderID;
 			msg->length = elresala->length;
 			msg->type = elresala->type;
-			kfree(elresala);
 			release_kspinlock(&elsandokkk->lk);
+			kfree(elresala);
 
 			return 0;
 	//Comment the following line
