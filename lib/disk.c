@@ -4,6 +4,8 @@
  * see the materials available on the class references page.
  */
 
+#include<kern/cpu/picirq.h> //mariam was here
+
 #include <inc/disk.h>
 #include <inc/x86.h>
 #include <inc/trap.h>
