@@ -332,65 +332,65 @@ void *krealloc(void *virtual_address, uint32 new_size)
 	//Your code is here
 	//Comment the following line
 //	panic("krealloc() is not implemented yet...!!");
-	// like kmalloc
-		if (virtual_address == NULL)
-			return kmalloc(new_size);
 
-		// like kfree
-		if (new_size == 0)
-		{
-			kfree(virtual_address);
-			return NULL;
-		}
 
-		uint32 va = (uint32)virtual_address;
-		uint32 oldSize;        // usable bytes of the old allocation
-		uint32 oldPages = 0;
-		bool isBlock;
+	if (virtual_address == NULL)
+		return kmalloc(new_size);
 
-		// read the allocation info under the lock, then release it
-		// (kmalloc/kfree take the same lock, so we must not hold it when calling them)
-		acquire_sleeplock(&kheapSLock);
-		if (va < kheapPageAllocStart || va >= kheapPageAllocBreak)
+
+	if (new_size == 0)
+	{
+		kfree(virtual_address);
+		return NULL;
+	}
+
+	uint32 va = (uint32)virtual_address;
+	uint32 oldSize;        // usable bytes of the old allocation
+	uint32 oldPages = 0;
+	bool isBlock;
+
+	// read the allocation info under the heap lock, then release it
+	// (kmalloc/kfree take the same lock, so we must not hold it when calling them)
+	acquire_sleeplock(&kheapSLock);
+	if (va < kheapPageAllocStart || va >= kheapPageAllocBreak)
+	{
+		release_sleeplock(&kheapSLock);
+		panic("krealloc: invalid virtual address");
+	}
+	uint32 idx = (va - kheapPageAllocStart) / PAGE_SIZE;
+	isBlock = IsBSP[idx];
+	if (isBlock)
+	{
+		oldSize = get_block_size(virtual_address) - META_DATA_SIZE;
+	}
+	else
+	{
+		if (va != kheapPageAllocStart + idx * PAGE_SIZE || NOfPages[idx] == 0)
 		{
 			release_sleeplock(&kheapSLock);
 			panic("krealloc: invalid virtual address");
 		}
-		uint32 idx = (va - kheapPageAllocStart) / PAGE_SIZE;
-		isBlock = IsBSP[idx];
-		if (isBlock)
-		{
-			oldSize = get_block_size(virtual_address) - META_DATA_SIZE;
-		}
-		else
-		{
-			if (va != kheapPageAllocStart + idx * PAGE_SIZE || NOfPages[idx] == 0)
-			{
-				release_sleeplock(&kheapSLock);
-				panic("krealloc: invalid virtual address");
-			}
-			oldPages = NOfPages[idx];
-			oldSize = oldPages * PAGE_SIZE;
-		}
-		release_sleeplock(&kheapSLock);
+		oldPages = NOfPages[idx];
+		oldSize = oldPages * PAGE_SIZE;
+	}
+	release_sleeplock(&kheapSLock);
 
-		// block -> block: the buddy allocator resizes it
-		if (isBlock && new_size <= DYN_ALLOC_MAX_BLOCK_SIZE)
-			return realloc_block(virtual_address, new_size);
+	// block -> block: the buddy allocator resizes it
+	if (isBlock && new_size <= DYN_ALLOC_MAX_BLOCK_SIZE)
+		return realloc_block(virtual_address, new_size);
 
-		// page -> page with the same number of pages: nothing to do
-		if (!isBlock && new_size > DYN_ALLOC_MAX_BLOCK_SIZE &&
-			ROUNDUP(new_size, PAGE_SIZE) / PAGE_SIZE == oldPages)
-			return virtual_address;
+	// page -> page with the same number of pages: nothing to do
+	if (!isBlock && new_size > DYN_ALLOC_MAX_BLOCK_SIZE &&
+		ROUNDUP(new_size, PAGE_SIZE) / PAGE_SIZE == oldPages)
+		return virtual_address;
 
-		// general case also block<->page : allocate, copy, free
-		void *newVa = kmalloc(new_size);
-		if (newVa == NULL)
-			return NULL;// old allocation stays valid
+	// general case (also block <-> page): allocate, copy, free
+	void *newVa = kmalloc(new_size);
+	if (newVa == NULL)
+		return NULL;                 // old allocation stays valid
 
-		uint32 copySize = (oldSize < new_size) ? oldSize : new_size;
-		memcpy(newVa, virtual_address, copySize);
-		kfree(virtual_address);
-		return newVa;
-
+	uint32 copySize = (oldSize < new_size) ? oldSize : new_size;
+	memcpy(newVa, virtual_address, copySize);
+	kfree(virtual_address);
+	return newVa;
 }
