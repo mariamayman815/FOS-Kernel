@@ -397,6 +397,7 @@ struct Env* fos_scheduler_MLFQ()
 			{
 				next_env->queue_enter_time = 0;	// not waiting anymore
 				next_env->mlfq_preempted = 0;
+				next_env->isExpandedBefore = i; // momken 2shelha bs deh special case m3takedsh el dr ye daqq fe7a
 
 				// Set the CPU timer by the quantum of this level.
 				// Last level in FCFS mode (q = 0): no preemption, but we still need
