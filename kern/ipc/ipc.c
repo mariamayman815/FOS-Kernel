@@ -138,28 +138,30 @@ int ipc_delete_env_mailbox(struct Env *e)
 }
 int ipc_get_mailbox(uint32 mailboxHandle, struct Mailbox **mb, uint8 connectType)
 {
-	struct Env *myEnv = get_cpu_proc();
-	struct MailboxHandle *hmailb = (struct MailboxHandle *)(mailboxHandle | 0x80000000);
+	//TODO: [PROJECT'26.IM#5] IPC#2 - [5] ipc_get_mailbox
+	//Your code is here
+	struct Env *mE = get_cpu_proc();
+	struct MailboxHandle *hmailb =(struct MailboxHandle *)(mailboxHandle | 0x80000000);
 	bool bl = 0;
 	struct MailboxHandle *hmail;
 
-	acquire_kspinlock(&(myEnv->mailboxHandles.handleslock));
-	LIST_FOREACH(hmail, &(myEnv->mailboxHandles.mailbox_handles_list), MailboxHandle)
+	acquire_kspinlock(&(mE->mailboxHandles.handleslock));
+	LIST_FOREACH(hmail,&(mE->mailboxHandles.mailbox_handles_list), MailboxHandle)
 	{
-		if (hmailb == hmail)
+		if(hmailb==hmail)
 		{
-			bl = 1;
+			bl =1;
 			break;
 		}
 	}
 	if (!bl)
 	{
-		release_kspinlock(&(myEnv->mailboxHandles.handleslock));
+		release_kspinlock(&(mE->mailboxHandles.handleslock));
 		return E_MB_NOT_EXIST;
 	}
 	if (hmail->connectionType != MB_OWNER && hmail->connectionType != connectType)
 	{
-		release_kspinlock(&(myEnv->mailboxHandles.handleslock));
+		release_kspinlock(&(mE->mailboxHandles.handleslock));
 		if(connectType == MB_OWNER)
 		{
 			return E_MB_INV_OWNER;
@@ -169,23 +171,23 @@ int ipc_get_mailbox(uint32 mailboxHandle, struct Mailbox **mb, uint8 connectType
 		  return E_MB_INV_REQUEST;
 		}
 	}
-	struct Mailbox *mailbox = (struct Mailbox *)hmail->mailboxVA;
-	release_kspinlock(&(myEnv->mailboxHandles.handleslock));
+	struct Mailbox *mailbox=(struct Mailbox *)hmail->mailboxVA;
+	release_kspinlock(&(mE->mailboxHandles.handleslock));
 
-	if (connectType == MB_OWNER)
+	if (connectType==MB_OWNER)
 	{
-		if (myEnv->env_id != mailbox->ownerID)
+		if (mE->env_id!=mailbox->ownerID)
 			return E_MB_INV_OWNER;
 	}
-	else if (connectType == MB_SENDER)
+	else if (connectType==MB_SENDER)
 	{
-		if (myEnv->env_id != mailbox->ownerID)
+		if (mE->env_id!=mailbox->ownerID)
 		{
-			bool marioma = 0;
+			bool marioma =0;
 			acquire_kspinlock(&mailbox->lk);
 			for (int i = 0; i < MB_MAX_SENDERS; i++)
 			{
-				if (mailbox->senders[i] == myEnv->env_id)
+				if(mailbox->senders[i]==mE->env_id)
 				{
 					marioma = 1;
 					break;
@@ -196,17 +198,17 @@ int ipc_get_mailbox(uint32 mailboxHandle, struct Mailbox **mb, uint8 connectType
 				return E_MB_INV_REQUEST;
 		}
 	}
-	else if (connectType == MB_RECEIVER)
+	else if(connectType==MB_RECEIVER)
 	{
-		if (myEnv->env_id != mailbox->ownerID)
+		if(mE->env_id!=mailbox->ownerID)
 		{
-			bool marioma = 0;
+			bool marioma=0;
 			acquire_kspinlock(&mailbox->lk);
-			for (int i = 0; i < MB_MAX_RECEIVERS; i++)
+			for(int i=0;i<MB_MAX_RECEIVERS;i++)
 			{
-				if (mailbox->receivers[i] == myEnv->env_id)
+				if(mailbox->receivers[i]==mE->env_id)
 				{
-					marioma = 1;
+					marioma=1;
 					break;
 				}
 			}
@@ -217,6 +219,11 @@ int ipc_get_mailbox(uint32 mailboxHandle, struct Mailbox **mb, uint8 connectType
 	}
 	*mb = mailbox;
 	return 0;
+	//Comment the following line
+	//	panic("ipc_get_mailbox() is not implemented yet...!!");
+	/* Get a pointer to the mailbox object using the info from the given handle
+		 * "mb" is a return param (passed by reference)
+		 */
 }
 
 /*************************/
@@ -227,9 +234,9 @@ int sys_ipc_send(uint32 destMailboxHandle, struct Message *msg)
 	//TODO: [PROJECT'26.IM#4] IPC#1 - [5] sys_ipc_send
 	//Your code is here
 	struct Mailbox *elsandokkk=NULL;
-	if(destMailboxHandle == 0 ){
+	if(destMailboxHandle==0){
 		 struct Env *El3nwan = NULL;
-		 if(envid2env(msg->receiverID,&El3nwan, 0) < 0 || El3nwan->myMailBox == NULL) {
+		 if(envid2env(msg->receiverID,&El3nwan, 0)<0||El3nwan->myMailBox== NULL) {
 			 return E_MB_NOT_EXIST;
 		 }
 		 elsandokkk = El3nwan->myMailBox;
@@ -241,7 +248,6 @@ int sys_ipc_send(uint32 destMailboxHandle, struct Message *msg)
 		 }
 	struct Message *elresala = kmalloc(sizeof(struct Message));
 		if(elresala == NULL){
-	//		release_kspinlock(&elsandokkk->lk);
 			return E_NO_MEM;
 		}
 	for(int i =0; i< msg->length; i++){
@@ -286,10 +292,7 @@ int sys_ipc_receive(uint32 srcMailboxHandle, struct Message *msg)
 		acquire_kspinlock(&elsandokkk->lk);
 			while(elsandokkk->msgsCnt == 0){
 				sleep(&elsandokkk->blockedReceivers,&elsandokkk->lk);
-//				if (elsandokkk->ownerID == 0) {
-//				        release_kspinlock(&elsandokkk->lk);
-//				        return E_MB_NOT_EXIST;
-//				    }
+
 			}
 			struct Message *elresala = LIST_FIRST(&elsandokkk->messages);
 			LIST_REMOVE(&elsandokkk->messages,elresala);
@@ -317,13 +320,12 @@ int sys_ipc_create_mailbox(char *mailboxName)
 {
 	//TODO: [PROJECT'26.IM#5] IPC#2 - [1] sys_ipc_create_mailbox
 	//Your code is here
-//--------------Allocate a new Mailbox and a new MailboxHandle for the given env
 	struct Mailbox *kmx;
-	struct Env *myEnv = get_cpu_proc();
+	struct Env *mE = get_cpu_proc();
 	acquire_kspinlock(&mailbox_list_lk);
 	LIST_FOREACH(kmx, &mailbox_list, Mailbox)
 	{
-		if (strcmp(kmx->name, mailboxName) == 0 && kmx->ownerID == myEnv->env_id)
+		if (strcmp(kmx->name, mailboxName) == 0 && kmx->ownerID == mE->env_id)
 		{
 			release_kspinlock(&mailbox_list_lk);
 			return E_MB_EXIST;
@@ -334,25 +336,24 @@ int sys_ipc_create_mailbox(char *mailboxName)
 		release_kspinlock(&mailbox_list_lk);
 		return E_MB_LIST_FULL;
 	}
-	acquire_kspinlock(&(myEnv->mailboxHandles.handleslock));
-	struct MailboxHandle *h = allocate_mailbox_handle(myEnv);
+	acquire_kspinlock(&(mE->mailboxHandles.handleslock));
+	struct MailboxHandle *h = allocate_mailbox_handle(mE);
 	if(h==NULL)
 	{
 		release_kspinlock(&mailbox_list_lk);
-		release_kspinlock(&(myEnv->mailboxHandles.handleslock));
+		release_kspinlock(&(mE->mailboxHandles.handleslock));
 		return E_MB_HANDLES_FULL;
 	}
 	kmx=kmalloc(sizeof(struct Mailbox));
 	if (kmx==NULL)
 	{
-		free_mailbox_handle(myEnv, h);
+		free_mailbox_handle(mE, h);
 		release_kspinlock(&mailbox_list_lk);
-		release_kspinlock(&(myEnv->mailboxHandles.handleslock));
+		release_kspinlock(&(mE->mailboxHandles.handleslock));
 		return E_NO_MEM;
 	}
-//--------------Initialize their fields
-	///////////////for mailbox
-	kmx->ownerID=myEnv->env_id;
+
+	kmx->ownerID=mE->env_id;
 	strlcpy(kmx->name, mailboxName, NAMELEN);
 	LIST_INIT(&kmx->messages);
 	kmx->msgsCnt = 0;
@@ -365,14 +366,12 @@ int sys_ipc_create_mailbox(char *mailboxName)
 	init_channel(&(kmx->blockedReceivers), "blocked receivers");
 	init_kspinlock(&(kmx->lk), "mailbox lock");
 
-    //////////////for handle
 	h->mailboxVA=(uint32)kmx;
 	h->connectionType = MB_OWNER;
 
-//--------------Add each one to the corresponding list (Mailbox at Kernel, MailboxHandle at Env)
 	LIST_INSERT_TAIL(&mailbox_list,kmx);
-	LIST_INSERT_TAIL(&(myEnv->mailboxHandles.mailbox_handles_list),h);
-	release_kspinlock(&(myEnv->mailboxHandles.handleslock));
+	LIST_INSERT_TAIL(&(mE->mailboxHandles.mailbox_handles_list),h);
+	release_kspinlock(&(mE->mailboxHandles.handleslock));
 	release_kspinlock(&mailbox_list_lk);
 	return (int)((uint32)h & 0x7FFFFFFF);
 	//Comment the following line
@@ -384,13 +383,13 @@ int sys_ipc_delete_mailbox(uint32 mailboxHandle)
 	//TODO: [PROJECT'26.IM#5] IPC#2 - [2] sys_ipc_delete_mailbox
 		//Your code is here
 	struct Mailbox *mb;
-	struct Env *myEnv = get_cpu_proc();
+	struct Env *mE = get_cpu_proc();
 	int ans = ipc_get_mailbox(mailboxHandle, &mb, MB_OWNER);
 	if (ans)
 	{
 		return ans;
 	}
-	if (myEnv->env_id != mb->ownerID)
+	if (mE->env_id != mb->ownerID)
 	{
 		return E_MB_INV_OWNER;
 	}
@@ -398,7 +397,7 @@ int sys_ipc_delete_mailbox(uint32 mailboxHandle)
 	uint32 senders[MB_MAX_SENDERS];
 	uint32 receivers[MB_MAX_RECEIVERS];
 
-	// Destroy all messages in the queue & copy/clear registered arrays
+
 	acquire_kspinlock(&(mb->lk));
 	while (!LIST_EMPTY(&(mb->messages)))
 	{
@@ -407,14 +406,14 @@ int sys_ipc_delete_mailbox(uint32 mailboxHandle)
 		kfree(msg);
 	}
 	mb->msgsCnt = 0;
-	memcpy(senders, mb->senders, sizeof(senders));
-	memcpy(receivers, mb->receivers, sizeof(receivers));
-	memset(mb->senders, 0, sizeof(mb->senders));
-	memset(mb->receivers, 0, sizeof(mb->receivers));
+	memcpy(senders, mb->senders,sizeof(senders));
+	memcpy(receivers,mb->receivers, sizeof(receivers));
+	memset(mb->senders,0,sizeof(mb->senders));
+	memset(mb->receivers,0,sizeof(mb->receivers));
 	release_kspinlock(&(mb->lk));
 
-	// Unregister all senders
-	for (int i = 0; i < MB_MAX_SENDERS; i++)
+
+	for (int i =0;i<MB_MAX_SENDERS;i++)
 	{
 		uint32 eid = senders[i];
 		if (eid == 0) continue;
@@ -430,7 +429,7 @@ int sys_ipc_delete_mailbox(uint32 mailboxHandle)
 				break;
 			}
 		}
-		if (mawgod)
+		if(mawgod)
 		{
 			LIST_REMOVE(&(proc->mailboxHandles.mailbox_handles_list), mawgod);
 			free_mailbox_handle(proc, mawgod);
@@ -438,8 +437,7 @@ int sys_ipc_delete_mailbox(uint32 mailboxHandle)
 		release_kspinlock(&(proc->mailboxHandles.handleslock));
 	}
 
-	// Unregister all receivers
-	for (int i = 0; i < MB_MAX_RECEIVERS; i++)
+	for(int i=0;i<MB_MAX_RECEIVERS; i++)
 	{
 		uint32 eid = receivers[i];
 		if (eid == 0) continue;
@@ -463,10 +461,9 @@ int sys_ipc_delete_mailbox(uint32 mailboxHandle)
 		release_kspinlock(&(proc->mailboxHandles.handleslock));
 	}
 
-	// Unregister owner handle
 	struct MailboxHandle *hdl, *mawgod = NULL;
-	acquire_kspinlock(&myEnv->mailboxHandles.handleslock);
-	LIST_FOREACH(hdl, &myEnv->mailboxHandles.mailbox_handles_list, MailboxHandle)
+	acquire_kspinlock(&(mE->mailboxHandles.handleslock));
+	LIST_FOREACH(hdl, &(mE->mailboxHandles.mailbox_handles_list), MailboxHandle)
 	{
 		if (hdl->mailboxVA == (uint32)mb)
 		{
@@ -476,12 +473,11 @@ int sys_ipc_delete_mailbox(uint32 mailboxHandle)
 	}
 	if (mawgod)
 	{
-		LIST_REMOVE(&myEnv->mailboxHandles.mailbox_handles_list, mawgod);
-		free_mailbox_handle(myEnv, mawgod);
+		LIST_REMOVE(&(mE->mailboxHandles.mailbox_handles_list), mawgod);
+		free_mailbox_handle(mE, mawgod);
 	}
-	release_kspinlock(&myEnv->mailboxHandles.handleslock);
+	release_kspinlock(&(mE->mailboxHandles.handleslock));
 
-	// Send MSG_SEND_INV_MB to all blocked senders
 	acquire_kspinlock(&ProcessQueues.qlock);
 	int elhagmsend = queue_size(&(mb->blockedSenders.queue));
 	release_kspinlock(&ProcessQueues.qlock);
@@ -497,7 +493,7 @@ int sys_ipc_delete_mailbox(uint32 mailboxHandle)
 		if (lmailB != NULL && resala != NULL)
 		{
 			memset(resala, 0, sizeof(struct Message));
-			resala->senderID = myEnv->env_id;
+			resala->senderID = mE->env_id;
 			resala->receiverID = elproc->env_id;
 			resala->type = MSG_SEND_INV_MB;
 			resala->length = 0;
@@ -517,7 +513,6 @@ int sys_ipc_delete_mailbox(uint32 mailboxHandle)
 		release_kspinlock(&ProcessQueues.qlock);
 	}
 
-	// Send MSG_RCV_INV_MB to all blocked receivers
 	acquire_kspinlock(&ProcessQueues.qlock);
 	int elhagmsrec = queue_size(&(mb->blockedReceivers.queue));
 	release_kspinlock(&ProcessQueues.qlock);
@@ -533,7 +528,7 @@ int sys_ipc_delete_mailbox(uint32 mailboxHandle)
 		if (lmailB != NULL && resala != NULL)
 		{
 			memset(resala, 0, sizeof(struct Message));
-			resala->senderID = myEnv->env_id;
+			resala->senderID = mE->env_id;
 			resala->receiverID = elproc->env_id;
 			resala->type = MSG_RCV_INV_MB;
 			resala->length = 0;
@@ -553,11 +548,9 @@ int sys_ipc_delete_mailbox(uint32 mailboxHandle)
 		release_kspinlock(&ProcessQueues.qlock);
 	}
 
-	// Awaken all blocked senders and receivers
 	wakeup_all(&(mb->blockedSenders));
 	wakeup_all(&(mb->blockedReceivers));
 
-	// Remove mailbox from the list & reset its members
 	acquire_kspinlock(&mailbox_list_lk);
 	LIST_REMOVE(&mailbox_list, mb);
 	release_kspinlock(&mailbox_list_lk);
@@ -568,6 +561,8 @@ int sys_ipc_delete_mailbox(uint32 mailboxHandle)
 
 	kfree(mb);
 	return 0;
+	//Comment the following line
+	//	panic("sys_ipc_delete_mailbox() is not implemented yet...!!");
 }
 
 int sys_ipc_connect(uint32 ownerID, char *mailboxName, uint8 connectType)
@@ -575,7 +570,7 @@ int sys_ipc_connect(uint32 ownerID, char *mailboxName, uint8 connectType)
 	//TODO: [PROJECT'26.IM#5] IPC#2 - [3] sys_ipc_connect
 	//Your code is here
 	struct Mailbox *boks, *myboks = NULL;
-	struct Env *myEnv = get_cpu_proc();
+	struct Env *mE = get_cpu_proc();
 	acquire_kspinlock(&mailbox_list_lk);
 	LIST_FOREACH(boks, &mailbox_list, Mailbox)
 	{
@@ -590,73 +585,72 @@ int sys_ipc_connect(uint32 ownerID, char *mailboxName, uint8 connectType)
 		release_kspinlock(&mailbox_list_lk);
 		return E_MB_NOT_EXIST;
 	}
-	if (myEnv->env_id == myboks->ownerID)
+	if (mE->env_id == myboks->ownerID)
 	{
 		release_kspinlock(&mailbox_list_lk);
 		return E_MB_INV_REQUEST;
 	}
-	acquire_kspinlock(&(myEnv->mailboxHandles.handleslock));
-	if (LIST_SIZE(&(myEnv->mailboxHandles.mailbox_handles_list)) >= MB_MAX_HANDLES)
+	acquire_kspinlock(&(mE->mailboxHandles.handleslock));
+	if (LIST_SIZE(&(mE->mailboxHandles.mailbox_handles_list)) >= MB_MAX_HANDLES)
 	{
 		release_kspinlock(&mailbox_list_lk);
-		release_kspinlock(&(myEnv->mailboxHandles.handleslock));
+		release_kspinlock(&(mE->mailboxHandles.handleslock));
 		return E_MB_HANDLES_FULL;
 	}
 
-	struct MailboxHandle *nick_name = allocate_mailbox_handle(myEnv);
+	struct MailboxHandle *nick_name = allocate_mailbox_handle(mE);
 	if (nick_name == NULL)
 	{
 		release_kspinlock(&mailbox_list_lk);
-		release_kspinlock(&(myEnv->mailboxHandles.handleslock));
+		release_kspinlock(&(mE->mailboxHandles.handleslock));
 		return E_MB_HANDLES_FULL;
 	}
 
-	// Register the env in the corresponding array of mailbox (according to connectType)
 	int marioma = -1;
-	acquire_kspinlock(&myboks->lk);
+	acquire_kspinlock(&(myboks->lk));
 
-	for (int i = 0; i < MB_MAX_SENDERS; i++)
+	for (int i=0; i<MB_MAX_SENDERS;i++)
 	{
-		if (myboks->senders[i] == myEnv->env_id)
+		if (myboks->senders[i]==mE->env_id)
 		{
-			marioma = -2;
+			marioma=-2;
 			break;
 		}
 	}
-	if (marioma != -2)
+	if (marioma!=-2)
 	{
-		for (int i = 0; i < MB_MAX_RECEIVERS; i++)
+		for (int i=0;i<MB_MAX_RECEIVERS;i++)
 		{
-			if (myboks->receivers[i] == myEnv->env_id)
+			if(myboks->receivers[i]==mE->env_id)
 			{
-				marioma = -2;
+				marioma=-2;
 				break;
 			}
 		}
 	}
 
-	if (marioma != -2)
+	if(marioma!=-2)
 	{
-		if (connectType == MB_SENDER)
+		if (connectType==MB_SENDER)
 		{
-			for (int i = 0; i < MB_MAX_SENDERS; i++)
+			for(int i=0;i<MB_MAX_SENDERS;i++)
 			{
-				if (myboks->senders[i] == 0)
+				if(myboks->senders[i]==0)
 				{
-					marioma = i;
-					myboks->senders[i] = myEnv->env_id;
+					marioma =i;
+					myboks->senders[i]=mE->env_id;
 					break;
 				}
 			}
 		}
-		else if (connectType == MB_RECEIVER)
+		else if(connectType==MB_RECEIVER)
 		{
-			for (int i = 0; i < MB_MAX_RECEIVERS; i++)
+			for(int i=0;i<MB_MAX_RECEIVERS;i++)
 			{
-				if (myboks->receivers[i] == 0)
+				if(myboks->receivers[i]==0)
 				{
-					marioma = i;
-					myboks->receivers[i] = myEnv->env_id;
+					marioma= i;
+					myboks->receivers[i]=mE->env_id;
 					break;
 				}
 			}
@@ -667,71 +661,72 @@ int sys_ipc_connect(uint32 ownerID, char *mailboxName, uint8 connectType)
 		}
 	}
 
-	if (marioma < 0)
+	if(marioma<0)
 	{
 		release_kspinlock(&myboks->lk);
-		free_mailbox_handle(myEnv, nick_name);
-		release_kspinlock(&(myEnv->mailboxHandles.handleslock));
+		free_mailbox_handle(mE, nick_name);
+		release_kspinlock(&(mE->mailboxHandles.handleslock));
 		release_kspinlock(&mailbox_list_lk);
 		if (marioma == -1) return E_MB_LIST_FULL;
 		if (marioma == -2) return E_MB_ENV_CONNECTED;
 		return E_MB_INV_REQUEST;
 	}
 
-	// Register the mailbox (its VA) and connection type in the list of handles of the current env
 	nick_name->connectionType = connectType;
 	nick_name->mailboxVA = (uint32)myboks;
-	LIST_INSERT_TAIL(&(myEnv->mailboxHandles.mailbox_handles_list), nick_name);
-	release_kspinlock(&myboks->lk);
-	release_kspinlock(&(myEnv->mailboxHandles.handleslock));
+	LIST_INSERT_TAIL(&(mE->mailboxHandles.mailbox_handles_list), nick_name);
+	release_kspinlock(&(myboks->lk));
+	release_kspinlock(&(mE->mailboxHandles.handleslock));
 	release_kspinlock(&mailbox_list_lk);
 	return (int)((uint32)nick_name & 0x7FFFFFFF);
+	//Comment the following line
+	//	panic("sys_ipc_connect() is not implemented yet...!!");
 }
 
 int sys_ipc_disconnect(uint32 mailboxHandle)
 	{
 	//TODO: [PROJECT'26.IM#5] IPC#2 - [4] sys_ipc_disconnect
 		//Your code is here
-		struct Env *myEnv = get_cpu_proc();
+		struct Env *mE = get_cpu_proc();
 		struct Mailbox *mailboks;
 		struct MailboxHandle *anyName = (struct MailboxHandle *)(mailboxHandle | 0x80000000);
-		struct MailboxHandle *hdl, *mawgod = NULL;
+		struct MailboxHandle *hdl,*mawgod = NULL;
 
-		acquire_kspinlock(&myEnv->mailboxHandles.handleslock);
-		LIST_FOREACH(hdl, &myEnv->mailboxHandles.mailbox_handles_list, MailboxHandle)
+		acquire_kspinlock(&(mE->mailboxHandles.handleslock));
+		LIST_FOREACH(hdl,&(mE->mailboxHandles.mailbox_handles_list), MailboxHandle)
 		{
-			if (hdl == anyName)
+			if(hdl==anyName)
 			{
 				mawgod = hdl;
 				break;
 			}
 		}
-		if (mawgod == NULL)
+		if(mawgod==NULL)
 		{
-			release_kspinlock(&myEnv->mailboxHandles.handleslock);
+			release_kspinlock(&(mE->mailboxHandles.handleslock));
 			return E_MB_NOT_EXIST;
 		}
 		uint8 tp = anyName->connectionType;
-		release_kspinlock(&myEnv->mailboxHandles.handleslock);
+		release_kspinlock(&mE->mailboxHandles.handleslock);
 
-		if (tp == MB_OWNER)
+		if (tp==MB_OWNER)
 		{
 			return E_MB_INV_REQUEST;
 		}
 
-		int ans = ipc_get_mailbox(mailboxHandle, &mailboks, tp);
-		if (ans < 0)
+		int ans=ipc_get_mailbox(mailboxHandle, &mailboks, tp);
+		if (ans<0)
 		{
 			return ans;
 		}
 
 		bool marioma = 0;
 		acquire_kspinlock(&mailboks->lk);
-		if (tp == MB_SENDER)
+		if (tp==MB_SENDER)
 		{
-			for (int i = 0; i < MB_MAX_SENDERS; i++)
+			for (int i =0;i<MB_MAX_SENDERS;i++)
 			{
-				if (mailboks->senders[i] == myEnv->env_id)
+				if (mailboks->senders[i] == mE->env_id)
 				{
 					marioma = 1;
 					mailboks->senders[i] = 0;
@@ -739,11 +734,11 @@ int sys_ipc_disconnect(uint32 mailboxHandle)
 				}
 			}
 		}
-		else if (tp == MB_RECEIVER)
+		else if(tp==MB_RECEIVER)
 		{
-			for (int i = 0; i < MB_MAX_RECEIVERS; i++)
+			for (int i=0;i<MB_MAX_RECEIVERS;i++)
 			{
-				if (mailboks->receivers[i] == myEnv->env_id)
+				if (mailboks->receivers[i]==mE->env_id)
 				{
 					marioma = 1;
 					mailboks->receivers[i] = 0;
@@ -757,50 +752,52 @@ int sys_ipc_disconnect(uint32 mailboxHandle)
 			return E_MB_INV_REQUEST;
 		}
 
-		acquire_kspinlock(&(myEnv->mailboxHandles.handleslock));
-		LIST_REMOVE(&myEnv->mailboxHandles.mailbox_handles_list, anyName);
-		free_mailbox_handle(myEnv, anyName);
-		release_kspinlock(&(myEnv->mailboxHandles.handleslock));
+		acquire_kspinlock(&(mE->mailboxHandles.handleslock));
+		LIST_REMOVE(&(mE->mailboxHandles.mailbox_handles_list), anyName);
+		free_mailbox_handle(mE, anyName);
+		release_kspinlock(&(mE->mailboxHandles.handleslock));
 		return 0;
+		//Comment the following line
+		//	panic("sys_ipc_disconnect() is not implemented yet...!!");
 	}
 
 int sys_ipc_broadcast(uint32 destMailboxHandle, struct Message *msg)
 	{
 	//TODO: [PROJECT'26.IM#5] IPC#2 - [7] sys_ipc_broadcast
 		//Your code is here
-		struct Env *myEnv = get_cpu_proc();
-		if (msg == NULL || msg->length > MSG_MAX_SIZE)
+		struct Env *mE = get_cpu_proc();
+		if (msg==NULL||msg->length>MSG_MAX_SIZE)
 		{
 			return E_MB_INV_REQUEST;
 		}
 
 		struct Mailbox *mailboks = NULL;
-		int ans = ipc_get_mailbox(destMailboxHandle, &mailboks, MB_SENDER);
-		if (ans < 0)
+		int ans=ipc_get_mailbox(destMailboxHandle, &mailboks, MB_SENDER);
+		if (ans<0)
 		{
 			return ans;
 		}
 
 		uint32 receivers[MB_MAX_RECEIVERS];
 		acquire_kspinlock(&(mailboks->lk));
-		memcpy(receivers, mailboks->receivers, sizeof(receivers));
+		memcpy(receivers,mailboks->receivers,sizeof(receivers));
 		release_kspinlock(&(mailboks->lk));
 
-		int fashal = 0;
-		for (int i = 0; i < MB_MAX_RECEIVERS; i++)
+		int fashal=0;
+		for (int i=0;i<MB_MAX_RECEIVERS;i++)
 		{
-			int i_proc_d = receivers[i];
-			if (i_proc_d == 0) continue;
-			struct Env *amaliya = NULL;
-			int abc = envid2env(i_proc_d, &amaliya, 0);
-			if (abc != 0 || amaliya->myMailBox == NULL)
+			int i_proc_d=receivers[i];
+			if(i_proc_d==0)continue;
+			struct Env *amaliya= NULL;
+			int abc =envid2env(i_proc_d, &amaliya, 0);
+			if(abc!=0 ||amaliya->myMailBox==NULL)
 			{
 				fashal++;
 				continue;
 			}
 
 			struct Message *resala = kmalloc(sizeof(struct Message));
-			if (resala == NULL)
+			if(resala==NULL)
 			{
 				fashal++;
 				continue;
@@ -809,11 +806,11 @@ int sys_ipc_broadcast(uint32 destMailboxHandle, struct Message *msg)
 			memcpy(resala->data, msg->data, msg->length);
 			resala->length = msg->length;
 			resala->type = msg->type;
-			resala->senderID = myEnv->env_id;
+			resala->senderID = mE->env_id;
 			resala->receiverID = amaliya->env_id;
 
 			acquire_kspinlock(&(amaliya->myMailBox->lk));
-			if (amaliya->myMailBox->msgsCnt >= amaliya->myMailBox->msgsMaxCnt)
+			if(amaliya->myMailBox->msgsCnt >=amaliya->myMailBox->msgsMaxCnt)
 			{
 				release_kspinlock(&(amaliya->myMailBox->lk));
 				kfree(resala);
@@ -826,4 +823,6 @@ int sys_ipc_broadcast(uint32 destMailboxHandle, struct Message *msg)
 			release_kspinlock(&(amaliya->myMailBox->lk));
 		}
 		return fashal;
+		//Comment the following line
+		//	panic("sys_ipc_broadcast() is not implemented yet...!!");
 	}
