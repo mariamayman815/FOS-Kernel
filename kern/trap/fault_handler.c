@@ -395,6 +395,7 @@ void page_fault_handler(struct Env * faulted_env, uint32 fault_va)
 			//Your code is here
 			//Comment the following line
 			//	panic("page_fault_handler().FIFO REPLACEMENT is not implemented yet...!!");
+
 			struct WorkingSetElement*ele=LIST_FIRST(&(faulted_env->page_WS_active_list));
 
 			uint32 *info=NULL;
