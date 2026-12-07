@@ -171,30 +171,15 @@ void fault_handler(struct Trapframe *tf)
 			//TODO: [PROJECT'26.GM#3] FAULT HANDLER I - [11] Check for invalid pointers
 			//(e.g. pointing to unmarked user heap page, kernel or wrong access rights),
 			//your code is here
-			if (fault_va >= USER_LIMIT) {
-				cprintf("EXIT not user va env=%d va=%x eip=%x\n", faulted_env->env_id, fault_va, tf->tf_eip);
-				env_exit();
-			}
-			int p = pt_get_page_permissions(faulted_env->env_page_directory, fault_va);
-			if (p == -1){
-				cprintf("EXIT p==-1  env=%d va=%x\n", faulted_env->env_id, fault_va);
-				env_exit();
-			}
+			/*============================================================================================*/
+				int p = pt_get_page_permissions(faulted_env->env_page_directory, fault_va);
+				if (p == -1)env_exit();
 
-			if (fault_va >= USER_HEAP_START && fault_va < USER_HEAP_MAX && (p & PERM_UHPAGE) == 0)
-			{
-				cprintf("EXIT uheap unmarked env=%d va=%x\n", faulted_env->env_id, fault_va);
-				env_exit();
-			}
-			if ((p & PERM_PRESENT) && (p & PERM_WRITEABLE) == 0)
-			{
-				cprintf("EXIT not writeable env=%d va=%x\n", faulted_env->env_id, fault_va);
-				env_exit();
-			}
-			if ((p & PERM_PRESENT) == PERM_PRESENT && (p & PERM_USER) == 0){
-				cprintf("EXIT not user va env=%d va=%x\n", faulted_env->env_id, fault_va);
-				env_exit();
-			}
+				if (fault_va >= USER_HEAP_START && fault_va < USER_HEAP_MAX &&(p & PERM_UHPAGE) == 0)
+					env_exit();
+				if ((p & PERM_PRESENT) && (p & PERM_WRITEABLE) == 0)
+					env_exit();
+				if ((p & PERM_PRESENT)==PERM_PRESENT && (p & PERM_USER) == 0)env_exit();
 			/*============================================================================================*/
 		}
 
@@ -218,9 +203,6 @@ void fault_handler(struct Trapframe *tf)
 		}
 		else
 		{
-			if (fault_va >= USER_LIMIT) {
-				cprintf("DEBUG fault: env=%d va=%x eip=%x userTrap=%d\n", faulted_env->env_id, fault_va, tf->tf_eip, userTrap);
-			}
 			page_fault_handler(faulted_env, fault_va);
 		}
 
@@ -282,7 +264,6 @@ int get_optimal_num_faults(struct WS_List *initWorkingSet, int maxWSSize, struct
 	panic("get_optimal_num_faults() is not implemented yet...!!");
 }
 
-
 void page_fault_handler(struct Env * faulted_env, uint32 fault_va)
 {
 #if USE_KHEAP
@@ -312,12 +293,11 @@ void page_fault_handler(struct Env * faulted_env, uint32 fault_va)
 						if(!((fault_va >= USER_HEAP_START && fault_va < USER_HEAP_MAX)||(fault_va >= USTACKBOTTOM && fault_va < USTACKTOP)) ){
 							uint32 *ptr_page_directory=faulted_env->env_page_directory;
 							unmap_frame(ptr_page_directory, fault_va);
-							cprintf("EXIT Not user va plac env=%d va=%x\n", faulted_env->env_id, fault_va);
 							env_exit();
 						}
 					}
-					struct WorkingSetElement* newelement = env_page_ws_list_create_element(faulted_env, fault_va);
-					LIST_INSERT_TAIL(&(faulted_env->page_WS_active_list), newelement);
+					struct WorkingSetElement* nw = env_page_ws_list_create_element(faulted_env, fault_va);
+					LIST_INSERT_TAIL(&(faulted_env->page_WS_active_list), nw);
 					if (LIST_SIZE(&(faulted_env->page_WS_active_list)) == faulted_env->page_WS_max_size)
 					{
 						faulted_env->page_last_WS_element = LIST_FIRST(&(faulted_env->page_WS_active_list));
@@ -383,7 +363,7 @@ void page_fault_handler(struct Env * faulted_env, uint32 fault_va)
 								  (fault_va >= USTACKBOTTOM && fault_va < USTACKTOP)))
 							{
 								unmap_frame(faulted_env->env_page_directory, pva);
-								cprintf("EXIT not user repl va env=%d va=%x\n", faulted_env->env_id, fault_va);
+						
 								env_exit();
 							}
 						}
@@ -402,10 +382,7 @@ void page_fault_handler(struct Env * faulted_env, uint32 fault_va)
 						struct WorkingSetElement *elem_nw = env_page_ws_list_create_element(faulted_env, pva);
 						LIST_INSERT_HEAD(&(faulted_env->page_WS_active_list), elem_nw);
 					}
-					else
-					{
-						free_frame(ptr_frame_info);
-					}
+					
 				}
 			}
 		}
@@ -418,34 +395,35 @@ void page_fault_handler(struct Env * faulted_env, uint32 fault_va)
 			//Your code is here
 			//Comment the following line
 			//	panic("page_fault_handler().FIFO REPLACEMENT is not implemented yet...!!");
-			struct WorkingSetElement* ele = LIST_FIRST(&(faulted_env->page_WS_active_list));
+			struct WorkingSetElement*ele=LIST_FIRST(&(faulted_env->page_WS_active_list));
 
-			uint32 *info = NULL;
-			uint32 idx = ele->virtual_address;
+			uint32 *info=NULL;
+			uint32 idx=ele->virtual_address;
 
 			uint32 pva = ROUNDDOWN(fault_va, PAGE_SIZE);
-			struct FrameInfo *elef = get_frame_info(faulted_env->env_page_directory, idx, &info);
+			struct FrameInfo *elef=get_frame_info(faulted_env->env_page_directory, idx, &info);
 			uint32 p = pt_get_page_permissions(faulted_env->env_page_directory, idx);
-			if(p & PERM_MODIFIED){pf_update_env_page(faulted_env, idx, elef);}
+			if(p&PERM_MODIFIED){pf_update_env_page(faulted_env,idx, elef);}
 			LIST_REMOVE(&(faulted_env->page_WS_active_list), ele);
 			unmap_frame(faulted_env->env_page_directory, idx);
 			kfree(ele);
 
 			int hagar = allocate_frame(&elef);
-			if(hagar == 0){
+			if(hagar==0){
 				uint32 physical_address = to_physical_address(elef);
-				int done = map_frame(faulted_env->env_page_directory, elef, pva, PERM_USER | PERM_WRITEABLE);
-				if(done == 0){
-					int val = pf_read_env_page(faulted_env, (void*)pva);
-					if(val != 0){
-						if(!((fault_va >= USER_HEAP_START && fault_va < USER_HEAP_MAX) || (fault_va >= USTACKBOTTOM && fault_va < USTACKTOP))){
+				int done = map_frame(faulted_env->env_page_directory, elef, fault_va, PERM_USER | PERM_WRITEABLE);
+				if(done==0){
+					int val= pf_read_env_page( faulted_env, (void*)fault_va);
+					if(val!=0){
+						if(!((fault_va >= USER_HEAP_START && fault_va < USER_HEAP_MAX)||(fault_va >= USTACKBOTTOM && fault_va < USTACKTOP)) ){
+
 							unmap_frame(faulted_env->env_page_directory, pva);
-							cprintf("EXIT not user replacement env=%d va=%x\n", faulted_env->env_id, fault_va);
+							
 							env_exit();
 						}
 					}
-					struct WorkingSetElement* newelement = env_page_ws_list_create_element(faulted_env, pva);
-					LIST_INSERT_TAIL(&(faulted_env->page_WS_active_list), newelement);
+					struct WorkingSetElement* nw = env_page_ws_list_create_element(faulted_env, fault_va);
+					LIST_INSERT_TAIL(&(faulted_env->page_WS_active_list), nw);
 					if (LIST_SIZE(&(faulted_env->page_WS_active_list)) == faulted_env->page_WS_max_size)
 					{
 						faulted_env->page_last_WS_element = LIST_FIRST(&(faulted_env->page_WS_active_list));
@@ -460,7 +438,9 @@ void page_fault_handler(struct Env * faulted_env, uint32 fault_va)
 		else if (isPageReplacmentAlgorithmLRU(PG_REP_LRU_LISTS_APPROX))
 		{
 			//TODO: [PROJECT'26.IM#1] FAULT HANDLER II - [3] LRU Replacement
-
+						//Your code is here
+						//Comment the following line
+						//panic("page_fault_handler().LRU REPLACEMENT is not implemented yet...!!");
 			struct WorkingSetElement *found = NULL;
 			struct WorkingSetElement *e = NULL;
 			uint32 pva = ROUNDDOWN(fault_va, PAGE_SIZE);
@@ -530,7 +510,7 @@ void page_fault_handler(struct Env * faulted_env, uint32 fault_va)
 								  (fault_va >= USTACKBOTTOM && fault_va < USTACKTOP)))
 							{
 								unmap_frame(ptr_page_directory, pva);
-								cprintf("EXIT not user va env=%d va=%x\n", faulted_env->env_id, fault_va);
+								
 								env_exit();
 							}
 						}
@@ -538,10 +518,7 @@ void page_fault_handler(struct Env * faulted_env, uint32 fault_va)
 						struct WorkingSetElement *elem_nw = env_page_ws_list_create_element(faulted_env, pva);
 						LIST_INSERT_HEAD(&(faulted_env->page_WS_active_list), elem_nw);
 					}
-					else
-					{
-						free_frame(elef);
-					}
+					
 				}
 			}
 		}
