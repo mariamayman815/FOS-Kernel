@@ -363,7 +363,7 @@ void page_fault_handler(struct Env * faulted_env, uint32 fault_va)
 								  (fault_va >= USTACKBOTTOM && fault_va < USTACKTOP)))
 							{
 								unmap_frame(faulted_env->env_page_directory, pva);
-
+						
 								env_exit();
 							}
 						}
@@ -382,7 +382,7 @@ void page_fault_handler(struct Env * faulted_env, uint32 fault_va)
 						struct WorkingSetElement *elem_nw = env_page_ws_list_create_element(faulted_env, pva);
 						LIST_INSERT_HEAD(&(faulted_env->page_WS_active_list), elem_nw);
 					}
-
+					
 				}
 			}
 		}
@@ -418,7 +418,7 @@ void page_fault_handler(struct Env * faulted_env, uint32 fault_va)
 						if(!((fault_va >= USER_HEAP_START && fault_va < USER_HEAP_MAX)||(fault_va >= USTACKBOTTOM && fault_va < USTACKTOP)) ){
 
 							unmap_frame(faulted_env->env_page_directory, pva);
-
+							
 							env_exit();
 						}
 					}
@@ -513,7 +513,7 @@ void page_fault_handler(struct Env * faulted_env, uint32 fault_va)
 								  (fault_va >= USTACKBOTTOM && fault_va < USTACKTOP)))
 							{
 								unmap_frame(ptr_page_directory, pva);
-
+								
 								env_exit();
 							}
 						}
@@ -521,7 +521,7 @@ void page_fault_handler(struct Env * faulted_env, uint32 fault_va)
 						struct WorkingSetElement *elem_nw = env_page_ws_list_create_element(faulted_env, pva);
 						LIST_INSERT_HEAD(&(faulted_env->page_WS_active_list), elem_nw);
 					}
-
+					
 				}
 			}
 		}

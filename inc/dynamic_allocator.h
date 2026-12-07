@@ -30,8 +30,8 @@ struct BlockList freeBlockLists[BUDDY_UPPER_LEVEL + 1] ;
 
 /*Functions*/
 //Required Functions
-void *getHoleByYasmin(uint8 i);
-void freeHoleByYasmin(uint8 L, void *va);
+void *HaatElLevelbeta3elmota7h(uint8 i);
+void Raga3ElblockFiElList(uint8 L, void *va);
 void buddy_init();
 __inline__ uint32 get_block_size(void *va);
 void *alloc_block(uint32 size);

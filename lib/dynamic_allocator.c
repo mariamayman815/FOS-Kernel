@@ -19,7 +19,6 @@
 void buddy_init()
 {
 	//panic("buddy_init is not implemented yet");
-
 	for (int l = BUDDY_LOWER_LEVEL; l <= BUDDY_UPPER_LEVEL; ++l)
 	{
 		LIST_INIT(&(freeBlockLists[l]));
@@ -51,8 +50,8 @@ __inline__ uint32 get_block_size(void *va)
 	//panic("get_block_size() not implemented");
 	if(va==NULL)
 		return 0;
-	struct BlockMetaData *meta = (struct BlockMetaData *)va-1;
-	uint32 L= meta->level;
+	struct BlockMetaData *ElmetaBeta3etElblock = (struct BlockMetaData *)va-1;
+	uint32 L= ElmetaBeta3etElblock->level;
 	return 1<<L;
 }
 //===========================
@@ -64,36 +63,38 @@ void *alloc_block(uint32 requiredSize)
 	//Your code is here
 	//Comment the following line
 	//panic("alloc_block() not implemented");
-	uint32 needSize= requiredSize+META_DATA_SIZE;
-	if(!requiredSize|| needSize>(1<<BUDDY_UPPER_LEVEL)) return NULL;
+	uint32 ElsizeEllyme7tageno= requiredSize+META_DATA_SIZE;
+	if(!requiredSize|| ElsizeEllyme7tageno>(1<<BUDDY_UPPER_LEVEL)) return NULL;
 	for (int l = BUDDY_LOWER_LEVEL; l <= BUDDY_UPPER_LEVEL; ++l){
-		if((1<<l)>=needSize){
-			struct BlockMetaData *meta=getHoleByYasmin(l);
-			if(meta==NULL) return NULL;
-			meta->is_free=0;
-			return (void*)(meta + 1);
+		if((1<<l)>=ElsizeEllyme7tageno){
+
+			struct BlockMetaData *ElmetaBeta3etElblock=HaatElLevelbeta3elmota7h(l);
+
+			if(ElmetaBeta3etElblock==NULL) return NULL;
+			ElmetaBeta3etElblock->is_free=0;
+			return (void*)(ElmetaBeta3etElblock + 1);
 		}
 	}
 	return NULL;
 
 }
-void *getHoleByYasmin(uint8 i){
-	if(i==BUDDY_UPPER_LEVEL+1){
+void *HaatElLevelbeta3elmota7h(uint8 ra2amElLevel){
+	if(ra2amElLevel==BUDDY_UPPER_LEVEL+1){
 		return create_buddy_space();
 	}
-	if(LIST_SIZE(&freeBlockLists[i])==0){
-		struct BlockMetaData *metaL= getHoleByYasmin(i+1);
+	if(LIST_SIZE(&freeBlockLists[ra2amElLevel])==0){
+		struct BlockMetaData *metaL= HaatElLevelbeta3elmota7h(ra2amElLevel+1);
 		if(metaL==NULL) return NULL;
-		metaL->level=i;
-		struct BlockMetaData *metaR = (struct BlockMetaData *)((char *)metaL + (1 << i));
-		metaR->level=i;
+		metaL->level=ra2amElLevel;
+		struct BlockMetaData *metaR = (struct BlockMetaData *)((char *)metaL + (1 << ra2amElLevel));
+		metaR->level=ra2amElLevel;
 		metaR->is_free = 1;
-		LIST_INSERT_HEAD(&freeBlockLists[i],metaR);
+		LIST_INSERT_HEAD(&freeBlockLists[ra2amElLevel],metaR);
 		return metaL;
 	}
-	struct BlockMetaData *meta= LIST_FIRST(&freeBlockLists[i]);
-	LIST_REMOVE(&freeBlockLists[i],meta);
-	return meta;
+	struct BlockMetaData *ElmetaBeta3etElblock= LIST_FIRST(&freeBlockLists[ra2amElLevel]);
+	LIST_REMOVE(&freeBlockLists[ra2amElLevel],ElmetaBeta3etElblock);
+	return ElmetaBeta3etElblock;
 }
 //===================================================
 // [3] FREE BLOCK WITH COALESCING:
@@ -108,13 +109,13 @@ void free_block(void *va)
 	//panic("free_block() not implemented");
 	if(va==NULL)
 		return;
-	struct BlockMetaData *meta = (struct BlockMetaData *)va-1;
-	meta->is_free=1;
-	uint8 L= meta->level;
-	freeHoleByYasmin(L,(struct BlockMetaData *)va-1);
+	struct BlockMetaData *ElmetaBeta3etElblock = (struct BlockMetaData *)va-1;
+	ElmetaBeta3etElblock->is_free=1;
+	uint8 L= ElmetaBeta3etElblock->level;
+	Raga3ElblockFiElList(L,(struct BlockMetaData *)va-1);
 }
 
-void freeHoleByYasmin(uint8 L, void *va){
+void Raga3ElblockFiElList(uint8 L, void *va){
 	if(L==BUDDY_UPPER_LEVEL+1){
 		delete_buddy_space(va);
 		return;
@@ -130,7 +131,7 @@ void freeHoleByYasmin(uint8 L, void *va){
 		struct BlockMetaData * block=(meta1<meta2?meta1:meta2);
 		block->is_free=1;
 		block->level=L+1;
-		freeHoleByYasmin(L+1,block);
+		Raga3ElblockFiElList(L+1,block);
 	}
 }
 //=================================================================================//
