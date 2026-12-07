@@ -108,31 +108,40 @@ int find_share(int32 ownerID, char* name)
 //Return: allocatedObject (pointer to struct Share) passed by reference
 struct Share* alloc_share(int32 ownerID, char* shareName, uint32 size, uint8 isWritable)
 {
+	//bet3mel share object gedid
+	// elly bynadi elfanction dy el owner
 	//TODO: [PROJECT'26.IM#6] SHARED MEMORY - [1] alloc_share
 	//Your code is here
 	//Comment the following line
 	//panic("alloc_share() is not implemented yet...!!");
 	if(size==0) return NULL;
-	struct Share* ShareKH =kmalloc(sizeof(struct Share));
-	if(ShareKH==NULL) return NULL;
+	// ben allocat from kheap best5dam kmalloc
+	struct Share* shareObjectAllocated =kmalloc(sizeof(struct Share));
+	//check kmalloc lwo 3amalet return b null
+	if(shareObjectAllocated==NULL) return NULL;
+	// ben7ot kol freme et7agaz ll share object fi struct beta3h
+	// bengeeb 3adad el frames we ne7giz be kmalloc
 	uint32 sizeFrameInfo= (ROUNDUP(size, PAGE_SIZE) / PAGE_SIZE)*sizeof(struct FrameInfo*);
 	struct FrameInfo** framesStorageKH=kmalloc(sizeFrameInfo);
+	// check lwo kmalloc 3amalet return b null
 	if(framesStorageKH==NULL) {
-		kfree(ShareKH);
+		// delete share object 3ashan mafeesh makan n7ot feh el frames
+		kfree(shareObjectAllocated);
 		return NULL;
 	}
+	// ne7ot kol el data
 	memset(framesStorageKH, 0, sizeFrameInfo);
-	ShareKH->ownerID=ownerID;
+	shareObjectAllocated->ownerID=ownerID;
 	//handel this case
-	strncpy(ShareKH->name, shareName, NAMELEN - 1);
-	ShareKH->name[NAMELEN - 1] = '\0';
-	ShareKH->size=size;
-	ShareKH->isWritable=isWritable;
-	ShareKH->references=1;
-	ShareKH->framesStorage=framesStorageKH;
-	ShareKH->ID = (int32)((uint32)ShareKH & (uint32)0x7FFFFFFF);
-	ShareKH->handle = NULL;
-	return ShareKH;
+	strncpy(shareObjectAllocated->name, shareName, NAMELEN - 1);
+	shareObjectAllocated->name[NAMELEN - 1] = '\0';
+	shareObjectAllocated->size=size;
+	shareObjectAllocated->isWritable=isWritable;
+	shareObjectAllocated->references=1;
+	shareObjectAllocated->framesStorage=framesStorageKH;
+	shareObjectAllocated->ID = (int32)((uint32)shareObjectAllocated & (uint32)0x7FFFFFFF);
+	shareObjectAllocated->handle = NULL; // el 2dli de hatt7at fi create_shared_object
+	return shareObjectAllocated;
 }
 
 
@@ -146,14 +155,18 @@ int create_shared_object(int32 ownerID, char* shareName, uint32 size, uint8 isWr
 	//Comment the following line
 	//panic("create_shared_object() is not implemented yet...!!");
 	//cprintf("create_shared_object: name=%s size=%u va=%x\n", shareName, size, virtual_address);
+	//check if already exists
 	if(find_share(ownerID, shareName)!=E_SHARED_MEM_NOT_EXISTS)
 		return E_SHARED_MEM_EXISTS;
+	// alloc share object
 	struct Share* shareObjectKH= alloc_share( ownerID,  shareName,  size,  isWritable);
 	if(shareObjectKH==NULL){
 		return E_NO_SHARE;
 	}
+	// get env
 	struct Env* myenv = get_cpu_proc(); //The calling environment
 	struct ShareHandle* handleShare = allocate_share_handle(myenv);
+	// low mafish handel delete all spaces allocated
 	if(handleShare==NULL){
 		kfree(shareObjectKH->framesStorage);
 		kfree(shareObjectKH);
@@ -167,12 +180,23 @@ int create_shared_object(int32 ownerID, char* shareName, uint32 size, uint8 isWr
 
 	int numOfPages=ROUNDUP(size, PAGE_SIZE) / PAGE_SIZE;
 	//handel RAAAAAAM
+	// low mafesh frames tkafi el frames elMatloba-> delete all spaces allocated
 	for(int i=0;i<numOfPages;i++){
 		struct FrameInfo* ptr_frame_info = NULL;
 		allocate_frame(&ptr_frame_info);
+		if(ptr_frame_info==NULL){
+			for(int j=0;j<i;j++){
+				unmap_frame(myenv->env_page_directory,(uint32)virtual_address + j * PAGE_SIZE);
+			}
+			free_share_handle(myenv,handleShare);
+			kfree(shareObjectKH->framesStorage);
+			kfree(shareObjectKH);
+			return E_NO_SHARE;
+		}
 		map_frame(myenv->env_page_directory, ptr_frame_info, (uint32)virtual_address + i * PAGE_SIZE, PERM_USER | PERM_WRITEABLE);
 		shareObjectKH->framesStorage[i] = ptr_frame_info;
 	}
+	// locks to critical section
 	acquire_kspinlock(&(myenv->shareHandles.handleslock));
 	LIST_INSERT_HEAD(&(myenv->shareHandles.share_handles_list), handleShare);
 	release_kspinlock(&(myenv->shareHandles.handleslock));
@@ -192,14 +216,17 @@ int get_share_info(int32 ownerID, char* shareName, int *size)
 	//Comment the following line
 	//panic("get_share_info() is not implemented yet...!!");
 	struct Env* ownerEnv = NULL;
+	// bengeeb el owner env we check is not null
 	if (envid2env(ownerID, &ownerEnv, 0) != 0 || ownerEnv == NULL)
 	{
 	    *size = 0;
 	    return E_SHARED_MEM_NOT_EXISTS;
 	}
+	// get share id
 	int id=find_share(ownerID,shareName);
 	if(id!=E_SHARED_MEM_NOT_EXISTS)
 	{
+		// return id to ptrshareObject
 		struct Share* shareObject= (struct Share*)(id| (uint32)0x80000000);
 		*size= shareObject->size;
 	}
@@ -216,18 +243,18 @@ int get_shared_object(int shareID, void* virtual_address)
 	//Your code is here
 	//Comment the following line
 	//panic("get_shared_object() is not implemented yet...!!");
-
+	//now env
 	struct Env* myenv = get_cpu_proc(); //The calling environment
 	// check if shareID valid
 	if(shareID<=0) return E_SHARED_MEM_NOT_EXISTS;
 	struct Share* shareObject = (struct Share*)((uint32)shareID | (uint32)0x80000000);
-	struct Share* cur = NULL;
+	struct Share* elShareObjectel7aly = NULL;
 	bool found = 0;
 
 	acquire_kspinlock(&(AllShares.shareslock));
-	LIST_FOREACH(cur, &(AllShares.shares_list), Share)
+	LIST_FOREACH(elShareObjectel7aly, &(AllShares.shares_list), Share)
 	{
-		if (cur == shareObject && cur->ID == shareID)
+		if (elShareObjectel7aly == shareObject && elShareObjectel7aly->ID == shareID)
 		{
 			found = 1;
 			break;
@@ -242,6 +269,7 @@ int get_shared_object(int shareID, void* virtual_address)
 	release_kspinlock(&(AllShares.shareslock));
 	int numOfPages=ROUNDUP(shareObject->size, PAGE_SIZE) / PAGE_SIZE;
 	int prem=PERM_USER;
+	// map el frames beta3et el share object be el pages beta3et el env
 	for(int i=0;i<numOfPages;i++){
 		prem=PERM_USER;
 		if(shareObject->isWritable)
@@ -267,6 +295,7 @@ void free_share(struct Share* ptrShare)
 	//Your code is here
 	//Comment the following line
 	panic("free_share() is not implemented yet...!!");
+
 }
 
 //=========================

@@ -325,7 +325,7 @@ void* smalloc(char *sharedVarName, uint32 size, uint8 isWritable)
 	void * va=getpages(numOfPages);
 	if(va==NULL) return NULL;
 	int ret=sys_create_shared_object(sharedVarName,size,isWritable,va);
-	if(ret==E_SHARED_MEM_EXISTS||ret==E_NO_SHARE||ret==E_NO_SHARE_HANDLE){
+	if(ret==E_SHARED_MEM_EXISTS||ret==E_NO_SHARE||ret==E_NO_SHARE_HANDLE||ret<0){
 		returnpages(va,numOfPages);
 		return NULL;
 	}

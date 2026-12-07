@@ -114,20 +114,20 @@ void* kmalloc(unsigned int size)
 	int adad_elsafahat=ROUNDUP(size,PAGE_SIZE)/PAGE_SIZE;
 	int el_tariqa=-1;//0->exact   1->worst
 
-	struct PagesData *cur=LIST_FIRST(&freePagesList);
+	struct PagesData *ElpageEl7aleya=LIST_FIRST(&freePagesList);
 	struct PagesData *EL_Fit=NULL;
 
 	//exact-worst-break
-	for(;cur!=NULL;cur=LIST_NEXT(cur)){
-		if(cur->NumOfPags==adad_elsafahat){
-			EL_Fit=cur;
+	for(;ElpageEl7aleya!=NULL;ElpageEl7aleya=LIST_NEXT(ElpageEl7aleya)){
+		if(ElpageEl7aleya->NumOfPags==adad_elsafahat){
+			EL_Fit=ElpageEl7aleya;
 			el_tariqa=0;
 			break;
 		}
-		if(cur->NumOfPags>adad_elsafahat&&
-				(EL_Fit==NULL||cur->NumOfPags>EL_Fit->NumOfPags))
+		if(ElpageEl7aleya->NumOfPags>adad_elsafahat&&
+				(EL_Fit==NULL||ElpageEl7aleya->NumOfPags>EL_Fit->NumOfPags))
 		{
-			EL_Fit=cur;
+			EL_Fit=ElpageEl7aleya;
 			el_tariqa=1;
 		}
 	}
@@ -197,82 +197,87 @@ void kfree(void* virtual_address)
 	//Comment the following line
 	//panic("kfree() not implemented");
 	/*EFFICIENT IMPLEMENTATION ~O(#FREE BLOCKS + #FREED PAGES) IS REQUIRED */
+	//use sleep lock to lock cretical section
 	acquire_sleeplock(&kheapSLock);
 	unsigned int va= (unsigned int)virtual_address;
 	if(virtual_address==NULL||va>=kheapPageAllocBreak||va<kheapPageAllocStart){
 		release_sleeplock(&kheapSLock);
 		panic("kfree: invalid virtual address");
 	}
-	int PageNumber=(va-kheapPageAllocStart)/PAGE_SIZE;
-	if(IsBSP[PageNumber]){
+	int ra2amElpage=(va-kheapPageAllocStart)/PAGE_SIZE;
+	if(IsBSP[ra2amElpage]){
 		release_sleeplock(&kheapSLock);
 		free_block(virtual_address);
 		return;
 	}
 
-	if((PageNumber*PAGE_SIZE+kheapPageAllocStart)!=va){
+	if((ra2amElpage*PAGE_SIZE+kheapPageAllocStart)!=va){
+		//release ellock 2bl return
 		release_sleeplock(&kheapSLock);
 		panic("kfree: invalid virtual address");
 	}
-	int n=NOfPages[PageNumber];
-	if(!n) {
+	int _3adadElpages=NOfPages[ra2amElpage];
+	if(!_3adadElpages) {
+		//release ellock 2bl return
 		release_sleeplock(&kheapSLock);
 		panic("kfree: invalid virtual address");
 	}
-	for(int i=PageNumber;i<PageNumber+n;i++){
+	for(int i=ra2amElpage;i<ra2amElpage+_3adadElpages;i++){
 		NOfPages[i]=0;
 		unmap_frame(ptr_page_directory,kheapPageAllocStart+i*PAGE_SIZE);
 	}
-	struct PagesData *fPageD = LIST_FIRST(&availablePagesList);
-	LIST_REMOVE(&availablePagesList, fPageD);
-	fPageD->NumOfPags = n;
-	fPageD->PageIndexStart = PageNumber;
-	struct PagesData *cur=LIST_FIRST(&freePagesList);
-	struct PagesData *nxt=NULL;
-	for(;cur!=NULL;cur=nxt){
-		if((cur->PageIndexStart+cur->NumOfPags)==fPageD->PageIndexStart){
-			fPageD->PageIndexStart=cur->PageIndexStart;
-			fPageD->NumOfPags+=cur->NumOfPags;
-			nxt=LIST_NEXT(cur);
-			LIST_REMOVE(&freePagesList,cur);
-			LIST_INSERT_HEAD(&availablePagesList, cur);
+	struct PagesData *ElPageElfree = LIST_FIRST(&availablePagesList);
+	LIST_REMOVE(&availablePagesList, ElPageElfree);
+	ElPageElfree->NumOfPags = _3adadElpages;
+	ElPageElfree->PageIndexStart = ra2amElpage;
+	struct PagesData *ElpageEl7aleya=LIST_FIRST(&freePagesList);
+	struct PagesData *ElpageElyba3daha=NULL;
+	for(;ElpageEl7aleya!=NULL;ElpageEl7aleya=ElpageElyba3daha){
+		if((ElpageEl7aleya->PageIndexStart+ElpageEl7aleya->NumOfPags)==ElPageElfree->PageIndexStart){
+			ElPageElfree->PageIndexStart=ElpageEl7aleya->PageIndexStart;
+			ElPageElfree->NumOfPags+=ElpageEl7aleya->NumOfPags;
+			ElpageElyba3daha=LIST_NEXT(ElpageEl7aleya);
+			LIST_REMOVE(&freePagesList,ElpageEl7aleya);
+			LIST_INSERT_HEAD(&availablePagesList, ElpageEl7aleya);
 			continue;
 		}
-		else if((fPageD->PageIndexStart+fPageD->NumOfPags)==cur->PageIndexStart){
-			fPageD->NumOfPags+=cur->NumOfPags;
-			int cnt=(fPageD->NumOfPags+fPageD->PageIndexStart)*PAGE_SIZE;
-			if(cnt+kheapPageAllocStart!=kheapPageAllocBreak)
-				LIST_INSERT_BEFORE(&freePagesList,cur,fPageD);
+		else if((ElPageElfree->PageIndexStart+ElPageElfree->NumOfPags)==ElpageEl7aleya->PageIndexStart){
+			ElPageElfree->NumOfPags+=ElpageEl7aleya->NumOfPags;
+			int count=(ElPageElfree->NumOfPags+ElPageElfree->PageIndexStart)*PAGE_SIZE;
+			if(count+kheapPageAllocStart!=kheapPageAllocBreak)
+				LIST_INSERT_BEFORE(&freePagesList,ElpageEl7aleya,ElPageElfree);
 			else{
-				kheapPageAllocBreak=kheapPageAllocStart+fPageD->PageIndexStart*PAGE_SIZE;
-				 LIST_INSERT_HEAD(&availablePagesList, fPageD);
+				kheapPageAllocBreak=kheapPageAllocStart+ElPageElfree->PageIndexStart*PAGE_SIZE;
+				 LIST_INSERT_HEAD(&availablePagesList, ElPageElfree);
 			}
-			LIST_REMOVE(&freePagesList,cur);
-			LIST_INSERT_HEAD(&availablePagesList, cur);
+			LIST_REMOVE(&freePagesList,ElpageEl7aleya);
+			LIST_INSERT_HEAD(&availablePagesList, ElpageEl7aleya);
+			//release ellock 2bl return
 			release_sleeplock(&kheapSLock);
 			return;
 		}
-		else if((fPageD->PageIndexStart+fPageD->NumOfPags)<cur->PageIndexStart){
-			int cnt=(fPageD->NumOfPags+fPageD->PageIndexStart)*PAGE_SIZE;
-			if(cnt+kheapPageAllocStart!=kheapPageAllocBreak)
-				LIST_INSERT_BEFORE(&freePagesList,cur,fPageD);
+		else if((ElPageElfree->PageIndexStart+ElPageElfree->NumOfPags)<ElpageEl7aleya->PageIndexStart){
+			int count=(ElPageElfree->NumOfPags+ElPageElfree->PageIndexStart)*PAGE_SIZE;
+			if(count+kheapPageAllocStart!=kheapPageAllocBreak)
+				LIST_INSERT_BEFORE(&freePagesList,ElpageEl7aleya,ElPageElfree);
 			else{
-				kheapPageAllocBreak=kheapPageAllocStart+fPageD->PageIndexStart*PAGE_SIZE;
-				 LIST_INSERT_HEAD(&availablePagesList, fPageD);
+				kheapPageAllocBreak=kheapPageAllocStart+ElPageElfree->PageIndexStart*PAGE_SIZE;
+				 LIST_INSERT_HEAD(&availablePagesList, ElPageElfree);
 			}
 			release_sleeplock(&kheapSLock);
+			//release ellock 2bl return
 			return;
 		}
-		nxt=LIST_NEXT(cur);
+		ElpageElyba3daha=LIST_NEXT(ElpageEl7aleya);
 	}
-	int cnt=(fPageD->NumOfPags+fPageD->PageIndexStart)*PAGE_SIZE;
-	if(cnt+kheapPageAllocStart!=kheapPageAllocBreak)
-		LIST_INSERT_TAIL(&freePagesList,fPageD);
+	int count=(ElPageElfree->NumOfPags+ElPageElfree->PageIndexStart)*PAGE_SIZE;
+	if(count+kheapPageAllocStart!=kheapPageAllocBreak)
+		LIST_INSERT_TAIL(&freePagesList,ElPageElfree);
 	else{
-		kheapPageAllocBreak=kheapPageAllocStart+fPageD->PageIndexStart*PAGE_SIZE;
-		 LIST_INSERT_HEAD(&availablePagesList, fPageD);
+		kheapPageAllocBreak=kheapPageAllocStart+ElPageElfree->PageIndexStart*PAGE_SIZE;
+		 LIST_INSERT_HEAD(&availablePagesList, ElPageElfree);
 	}
-
+	//release ellock 2bl return
 	release_sleeplock(&kheapSLock);
 }
 unsigned int kheap_physical_address(unsigned int virtual_address)
