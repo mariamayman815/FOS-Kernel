@@ -445,6 +445,7 @@ void page_fault_handler(struct Env * faulted_env, uint32 fault_va)
 			struct WorkingSetElement *e = NULL;
 			uint32 pva = ROUNDDOWN(fault_va, PAGE_SIZE);
 			uint32 *ptr_page_directory = faulted_env->env_page_directory;
+			uint32 active=faulted_env->page_WS_max_size-faulted_env->page_2nd_WS_size;
 
 			LIST_FOREACH(e, &(faulted_env->page_WS_second_list), WorkingSetElement)
 			{
@@ -459,14 +460,16 @@ void page_fault_handler(struct Env * faulted_env, uint32 fault_va)
 			{
 				LIST_REMOVE(&(faulted_env->page_WS_second_list), found);
 
-				struct WorkingSetElement *ele = LIST_LAST(&(faulted_env->page_WS_active_list));
-				if (ele != NULL)
-				{
-					LIST_REMOVE(&(faulted_env->page_WS_active_list), ele);
-					pt_set_page_permissions(ptr_page_directory, ele->virtual_address, 0, PERM_PRESENT);
-					LIST_INSERT_HEAD(&(faulted_env->page_WS_second_list), ele);
-				}
-
+				if (LIST_SIZE(&(faulted_env->page_WS_active_list)) >= active )
+								{
+									struct WorkingSetElement *ele = LIST_LAST(&(faulted_env->page_WS_active_list));
+									if (ele != NULL)
+									{
+										LIST_REMOVE(&(faulted_env->page_WS_active_list), ele);
+										pt_set_page_permissions(faulted_env->env_page_directory, ele->virtual_address, 0, PERM_PRESENT);
+										LIST_INSERT_HEAD(&(faulted_env->page_WS_second_list), ele);
+									}
+								}
 				pt_set_page_permissions(ptr_page_directory, found->virtual_address, PERM_PRESENT, 0);
 				LIST_INSERT_HEAD(&(faulted_env->page_WS_active_list), found);
 			}
