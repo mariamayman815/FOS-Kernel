@@ -13,7 +13,7 @@ An educational operating-system kernel project based on the FOS framework. It pr
 - [Testing the Kernel](#testing-the-kernel)
 - [Useful Kernel Commands](#useful-kernel-commands)
 - [Troubleshooting](#troubleshooting)
-- [Team Workflow](#team-workflow)
+
 
 ## Project Overview
 
